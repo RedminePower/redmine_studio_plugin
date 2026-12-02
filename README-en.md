@@ -2,7 +2,7 @@
 
 ## Overview
 
-This plugin provides features for [Redmine Studio](https://www.redmine-power.com/) (Windows client application provided by Redmine Power).
+This plugin provides features for [Redmine Studio](https://www.redmine-power.com/en/) (Windows client application provided by Redmine Power).
 
 ## Features
 
