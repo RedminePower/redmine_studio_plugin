@@ -78,7 +78,7 @@ API は JSON と XML の両方をサポートする。
 | 区分 | 内容 |
 |------|------|
 | 閲覧系 | `read` フラグの付いた権限を広めに許可。ただし破壊的操作（`close_project` / `delete_project`）は `read` 扱いでも除外。カテゴリー一覧は閲覧専用権限がコアに無いため `manage_categories` を含める |
-| 変更系 | アプリが実際に使う操作のみ（`add_issues` / `edit_issues` / `edit_own_issues` / `manage_subtasks` / `add_issue_notes` / `log_time` / `edit_time_entries` / `edit_own_time_entries`） |
+| 変更系 | アプリが実際に使う操作のみ（`add_issues` / `edit_issues` / `edit_own_issues` / `manage_subtasks` / `manage_issue_relations` / `add_issue_notes` / `log_time` / `edit_time_entries` / `edit_own_time_entries` / `manage_versions`）。`manage_versions` は版の期日の変更に使うが、版の作成・削除（チケットの無い版だけ）も一緒に許すことになる（権限をこれ以上細かく分けられない） |
 | 先行確保 | アプリの将来機能で使う見込みの権限（`edit_wiki_pages`）。取り消せる操作に限り、`delete_wiki_pages`（履歴ごと消える）は含めない |
 | 管理系 | `admin` は絶対に含めない |
 
@@ -115,7 +115,7 @@ Basic のユーザー名が「登録済み OAuth アプリの uid」でない場
 | 区分 | 対象ケース | 適用版 |
 |------|-----------|--------|
 | 全版共通 | [1-1]〜[1-5] / [1-9] / [1-10] / [2-0] / [2-1] | 全版 |
-| Doorkeeper 依存（登録・patch・トークン） | [1-6]〜[1-8]（[1-7-2]・[1-7-3] を含む） / [1-11]〜[1-14] / [2-2]〜[2-7] / [2-9]〜[2-11] | **6.1 以上のみ**（6.1 未満は Doorkeeper 無しでスキップ） |
+| Doorkeeper 依存（登録・patch・トークン） | [1-6]〜[1-8]（[1-7-2]・[1-7-3] を含む） / [1-11]〜[1-14] / [2-2]〜[2-7] / [2-9]〜[2-13] | **6.1 以上のみ**（6.1 未満は Doorkeeper 無しでスキップ） |
 | Doorkeeper なしの挙動（ロード・degradation） | [1-15]〜[1-16] / [2-8] | **6.1 未満のみ** |
 
 6.1 未満では、init.rb の Doorkeeper patch 適用が `defined?(Doorkeeper::OAuth::Client::Credentials)` でガードされ、
@@ -179,8 +179,8 @@ puts bad.empty? ? 'PASS' : "FAIL: forbidden scopes present: #{bad.join(', ')}"
 
 ```ruby
 names = RedmineStudioPlugin::OauthClient::ScopeProvider.scope_names
-required = [:add_issues, :edit_issues, :edit_own_issues, :manage_subtasks, :add_issue_notes,
-            :log_time, :edit_time_entries, :edit_own_time_entries, :manage_categories,
+required = [:add_issues, :edit_issues, :edit_own_issues, :manage_subtasks, :manage_issue_relations, :add_issue_notes,
+            :log_time, :edit_time_entries, :edit_own_time_entries, :manage_versions, :manage_categories,
             :edit_wiki_pages, :view_issues]
 missing = required - names
 puts missing.empty? ? 'PASS' : "FAIL: missing scopes: #{missing.join(', ')}"
@@ -501,7 +501,7 @@ end
 **実行方法:**
 PowerShell で各エンドポイントにリクエストを送信する。
 本 API は**匿名アクセス可**のため、API キーを付与せずに実行する。
-[2-6]・[2-9]〜[2-11] が使うデータ（プロジェクト・利用者・ロール・親チケット・カテゴリー・トークン）は、用意でその場で作る（終わったら消す）。
+[2-6]・[2-9]〜[2-13] が使うデータ（プロジェクト・利用者・ロール・親チケット・関連の相手のチケット・カテゴリー・版・トークン）は、用意でその場で作る（終わったら消す）。
 
 **用意（HTTP テストの前に 1 回）:**
 ```ruby
@@ -516,7 +516,7 @@ Project.where('identifier LIKE ?', 'oca-%').each(&:destroy)
 olds.each(&:destroy)
 Role.where('name LIKE ?', 'OCA_Role_%').each(&:destroy)
 sfx = SecureRandom.hex(3)
-role = Role.create!(name: "OCA_Role_#{sfx}", permissions: [:view_issues, :add_issues, :manage_subtasks, :manage_categories, :view_wiki_pages, :edit_wiki_pages])
+role = Role.create!(name: "OCA_Role_#{sfx}", permissions: [:view_issues, :add_issues, :manage_subtasks, :manage_issue_relations, :manage_categories, :manage_versions, :view_wiki_pages, :edit_wiki_pages])
 pr = Project.new(name: "OCA_#{sfx}", identifier: "oca-#{sfx}", is_public: false)
 pr.enabled_module_names = %w[issue_tracking wiki]
 pr.trackers = [Tracker.first]
@@ -526,10 +526,12 @@ u.password = u.password_confirmation = "Pw-#{sfx}-x9Z"
 u.save!
 Member.create!(principal: u, project: pr, roles: [role])
 parent = Issue.create!(project: pr, tracker: pr.trackers.first, author: admin, subject: "OCA parent #{sfx}", priority: IssuePriority.default || IssuePriority.first)
+partner = Issue.create!(project: pr, tracker: pr.trackers.first, author: admin, subject: "OCA partner #{sfx}", priority: IssuePriority.default || IssuePriority.first)
 cat = pr.issue_categories.create!(name: "oca-cat-#{sfx}")
+ver = Version.create!(project: pr, name: "oca-ver-#{sfx}")
 app = reg.registered_application
 token = app ? Doorkeeper::AccessToken.create!(application_id: app.id, resource_owner_id: u.id, scopes: RedmineStudioPlugin::OauthClient::ScopeProvider.scope_string, expires_in: 600).plaintext_token : ''
-puts({ ProjectId: pr.identifier, ParentIssueId: parent.id, CategoryName: cat.name, Token: token, ClientId: app&.uid.to_s, HasDoorkeeper: defined?(Doorkeeper) ? 'true' : 'false' }.to_json)
+puts({ ProjectId: pr.identifier, ParentIssueId: parent.id, PartnerIssueId: partner.id, CategoryName: cat.name, VersionId: ver.id, Token: token, ClientId: app&.uid.to_s, HasDoorkeeper: defined?(Doorkeeper) ? 'true' : 'false' }.to_json)
 ```
 
 **後片付け（HTTP テストのあとに 1 回）:**
@@ -751,14 +753,15 @@ if ('{HasDoorkeeper}' -notin 'true', 'false') {
 
 ---
 
-> **[2-9]〜[2-11] はスコープ契約テスト（Doorkeeper 依存）。6.1 以上のみ実行し、6.1 未満ではスキップする。**
+> **[2-9]〜[2-13] はスコープ契約テスト（Doorkeeper 依存）。6.1 以上のみ実行し、6.1 未満ではスキップする。**
 >
 > サインインと同じスコープを載せたアクセストークンを Runner で直作成し、Bearer 認証で
 > 「アプリが実際に使う操作」が権限 AND で削られないことを検証する（トークンに無い権限は
 > ロールにあっても落とされるため、スコープ定義の不足はこの形でしか検知できない）。
 >
 > **データ**: 用意で、非公開プロジェクト（`{ProjectId}`・チケットと Wiki のモジュール有効）・親チケット（`{ParentIssueId}`）・
-> カテゴリー（`{CategoryName}`）と、`add_issues` / `manage_subtasks` / `manage_categories` / `edit_wiki_pages` を持つ
+> 関連の相手のチケット（`{PartnerIssueId}`）・カテゴリー（`{CategoryName}`）・版（`{VersionId}`）と、
+> `add_issues` / `manage_subtasks` / `manage_issue_relations` / `manage_categories` / `manage_versions` / `edit_wiki_pages` を持つ
 > ロールでメンバーにした利用者を作り、その利用者にサインインと同じスコープのトークン（`{Token}`）を発行する。
 > トークンはハッシュ保存（`hash_token_secrets`）のため、用意で受け取った平文（`plaintext_token`）を使う。
 
@@ -817,6 +820,49 @@ if ('{HasDoorkeeper}' -notin 'true', 'false') {
 ```
 
 **期待結果:** `True`（作成が成功し、取得したページ本文が一致する。`edit_wiki_pages` がスコープに無いと 403。将来の Wiki 書き込み機能のための先行確保が効いていることの確認）
+
+---
+
+### [2-12] スコープ契約: チケットの関連を張って外せる
+
+```powershell
+if ('{HasDoorkeeper}' -notin 'true', 'false') {
+  throw 'HasDoorkeeper が true / false でない（用意の出力を確かめる）'
+} elseif ('{HasDoorkeeper}' -eq 'false') {
+  'SKIP: 6.1 未満（Doorkeeper なし）'
+} else {
+  # 先行・後続の関連を Bearer で張り、同じトークンで外す（関連は後片付けでプロジェクトごと消える）
+  $h = @{ Authorization = 'Bearer {Token}' }
+  $body = @{ relation = @{ issue_to_id = {PartnerIssueId}; relation_type = 'precedes' } } | ConvertTo-Json
+  $r = Invoke-RestMethod -Uri '{BaseUrl}/issues/{ParentIssueId}/relations.json' -Method Post -Body $body -ContentType 'application/json' -Headers $h
+  Invoke-RestMethod -Uri "{BaseUrl}/relations/$($r.relation.id).json" -Method Delete -Headers $h | Out-Null
+  # 関連が無いと relations は空の配列で返り、PowerShell では $null になるため、張った関連の id が残っていないかで見る
+  $left = (Invoke-RestMethod -Uri '{BaseUrl}/issues/{ParentIssueId}.json?include=relations' -Headers $h).issue.relations
+  "created=$($r.relation.issue_to_id -eq {PartnerIssueId}) removed=$(-not (@($left) | Where-Object { $_.id -eq $r.relation.id }))"
+}
+```
+
+**期待結果:** `created=True removed=True`（関連を張れて、外せる。`manage_issue_relations` がスコープに無いと、張るときに 403 になる）
+
+---
+
+### [2-13] スコープ契約: 版の期日を変えられる
+
+```powershell
+if ('{HasDoorkeeper}' -notin 'true', 'false') {
+  throw 'HasDoorkeeper が true / false でない（用意の出力を確かめる）'
+} elseif ('{HasDoorkeeper}' -eq 'false') {
+  'SKIP: 6.1 未満（Doorkeeper なし）'
+} else {
+  # 版の期日を Bearer で変え、取得して確認（版は後片付けでプロジェクトごと消える）
+  $h = @{ Authorization = 'Bearer {Token}' }
+  $body = @{ version = @{ due_date = '2030-12-31' } } | ConvertTo-Json
+  Invoke-RestMethod -Uri '{BaseUrl}/versions/{VersionId}.json' -Method Put -Body $body -ContentType 'application/json' -Headers $h | Out-Null
+  (Invoke-RestMethod -Uri '{BaseUrl}/versions/{VersionId}.json' -Headers $h).version.due_date -eq '2030-12-31'   # True 期待
+}
+```
+
+**期待結果:** `True`（期日を変えられる。`manage_versions` がスコープに無いと 403 になる）
 
 ---
 
