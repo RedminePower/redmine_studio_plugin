@@ -7,17 +7,25 @@ ja:
             scope_id:
               user_not_found: "には実在するユーザーを指定してください"
               project_not_found: "には実在するプロジェクトを指定してください"
+            readable_scope:
+              only_for_project: "を members 以外にできるのはプロジェクトの設定だけです"
+            readable_project_ids:
+              only_for_projects: "は読める範囲が projects のときだけ指定できます"
+              too_many: "は %{count} 個までです"
+              project_not_found: "に存在しないプロジェクトがあります: %{ids}"
         studio_setting_assignment:
           attributes:
             user_id:
               user_not_found: "には実在するユーザーを指定してください: %{id}"
-              not_project_member: "にはプロジェクトのメンバーを指定してください: %{id}"
+              not_project_member: "にはこの設定を読める人を指定してください: %{id}"
     attributes:
       studio_setting:
         name: "名称"
         schema_type: "スキーマ種別"
         scope_type: "スコープ種別"
         scope_id: "スコープ"
+        readable_scope: "読める範囲"
+        readable_project_ids: "読める範囲のプロジェクト"
         payload: "設定内容"
         schema_version: "スキーマバージョン"
         created_on: "作成日時"

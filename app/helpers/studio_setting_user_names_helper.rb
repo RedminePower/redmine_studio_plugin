@@ -25,7 +25,24 @@ module StudioSettingUserNamesHelper
     end
   end
 
+  # 設定・履歴の範囲の番号。project の範囲で、見る人から Redmine で見えないプロジェクトは null にする
+  # （読める範囲の人には、非公開プロジェクトの番号を知らせない）
+  def api_scope_id(api, scope_type, scope_id)
+    if scope_type == StudioSetting::SCOPE_PROJECT && scope_id.present? && !studio_setting_project_visible?(scope_id)
+      api.scope_id nil
+    else
+      api.scope_id scope_id
+    end
+  end
+
   private
+
+  def studio_setting_project_visible?(project_id)
+    return true if User.current.admin?
+
+    @studio_setting_project_visible ||= Hash.new { |h, id| h[id] = Project.visible(User.current).where(id: id).exists? }
+    @studio_setting_project_visible[project_id]
+  end
 
   # 同じ人が何度出ても、1 回の返事の中では 1 回だけ引く
   def studio_setting_user_visible?(user_id)

@@ -12,7 +12,7 @@ class StudioSettingsController < ApplicationController
   before_action :reject_invalid_comment, only: [:destroy]
 
   # 作成・更新で受ける項目（文字列で受ける項目／整数で受ける項目）。形の違う値は 422 で断る
-  STRING_FIELDS = %i[name schema_type scope_type payload].freeze
+  STRING_FIELDS = %i[name schema_type scope_type payload readable_scope].freeze
   INTEGER_FIELDS = %i[scope_id schema_version].freeze
   # 整数の列（integer 型）で持てる範囲
   INTEGER_RANGE = (-2**31..2**31 - 1).freeze
@@ -39,6 +39,23 @@ class StudioSettingsController < ApplicationController
     # Filter by scope_id
     if params[:scope_id].present?
       scope = scope.where(scope_id: params[:scope_id])
+      # 見えないプロジェクトの番号では project の設定を出さない（返事で null にした番号を、絞り込みで探れないように）
+      unless User.current.admin? || Project.visible(User.current).where(id: params[:scope_id].to_s.to_i).exists?
+        scope = scope.where.not(scope_type: StudioSetting::SCOPE_PROJECT)
+      end
+    end
+
+    # プロジェクト N で使える設定（global・範囲が N・読める範囲に N が入るもの）。
+    # 読む人から見えない・無い N は 0 件にする（global も返さない）。あわせて N にチケットを作れるかを返す
+    if params[:usable_in_project_id].present?
+      project_id = params[:usable_in_project_id].to_s.strip
+      return render_api_errors('usable_in_project_id must be an integer') unless project_id.match?(/\A\d+\z/)
+
+      project = Project.visible(User.current).find_by(id: project_id.to_i)
+      scope = project ? scope.usable_in_project(project.id) : scope.none
+      # 新しいチケットの項目 API の creatable とそろえる（権限があり、作れるトラッカーが 1 つ以上あるとき）
+      @creatable = project.present? && User.current.allowed_to?(:add_issues, project) &&
+                   Issue.allowed_target_trackers(project, User.current).exists?
     end
 
     # Include deleted or not (default: exclude deleted)
@@ -106,15 +123,17 @@ class StudioSettingsController < ApplicationController
 
   # POST /studio_settings
   def create
+    @include_options = parse_include_params
     @studio_setting = StudioSetting.new(studio_setting_params)
     # 本人の設定は持ち主を省けば自分。他人の分を作れるのは管理者だけ。
     if @studio_setting.user_scope?
       @studio_setting.scope_id ||= User.current.id
       return render_403 unless @studio_setting.editable?(User.current)
     end
-    # project スコープはメンバー（or admin）のみ作成可。global は誰でも作れる。決まった値でない範囲は検証（422）で断る
-    return render_403 if @studio_setting.project_scope? && !@studio_setting.visible?(User.current)
+    # project スコープはメンバー（or admin）のみ作成可（読める範囲の人は作れない）。global は誰でも作れる。決まった値でない範囲は検証（422）で断る
+    return render_403 if @studio_setting.project_scope? && !@studio_setting.editable?(User.current)
 
+    @studio_setting.assign_readable_project_ids(readable_project_ids_param, User.current)
     @studio_setting.created_by = User.current
     @studio_setting.updated_by = User.current
 
@@ -138,6 +157,7 @@ class StudioSettingsController < ApplicationController
 
   # PUT /studio_settings/:id
   def update
+    @include_options = parse_include_params
     attrs = studio_setting_params
     # user への・user からの範囲の変更は、管理者でも断る（本人の設定を他人の物にしたり、本人の設定に変えたりしない）
     if attrs.key?(:scope_type) && attrs[:scope_type].to_s != @studio_setting.scope_type &&
@@ -157,7 +177,8 @@ class StudioSettingsController < ApplicationController
     end
 
     case @studio_setting.update_with_history(attrs, User.current, expected_version: expected,
-                                                                  comment: params[:studio_setting][:comment])
+                                                                  comment: params[:studio_setting][:comment],
+                                                                  readable_project_ids: readable_project_ids_param)
     when :saved
       respond_to do |format|
         format.api { render :action => 'show', :status => :ok }
@@ -179,6 +200,9 @@ class StudioSettingsController < ApplicationController
       # 本人の設定は履歴も残さないので、消した印も付けずに消す（作り直せるように）
       @studio_setting.destroy
     elsif params[:force] == '1'
+      # project の範囲の物理削除は管理者だけ（メンバーが消すと、履歴ごと戻せなくなるため）。global は前からの動きのまま
+      return render_403 if @studio_setting.project_scope? && !User.current.admin?
+
       # Physical delete (histories will be deleted by CASCADE)
       @studio_setting.destroy
     else
@@ -248,7 +272,19 @@ class StudioSettingsController < ApplicationController
     messages += INTEGER_FIELDS.map do |field|
       "#{field} must be an integer" if raw.key?(field) && !integer_or_blank?(raw[field])
     end.compact
+    ids = raw[:readable_project_ids]
+    unless ids.nil? || ids.is_a?(Array) || ids.is_a?(String)
+      messages << 'readable_project_ids must be an array of integers'
+    end
     messages + StudioSettingHistory.comment_errors(raw[:comment])
+  end
+
+  # 読める範囲のプロジェクト。送られていなければ nil（変えない）。"1,2" でも [1, 2] でも受ける
+  def readable_project_ids_param
+    raw = params[:studio_setting][:readable_project_ids]
+    return nil if raw.nil?
+
+    parse_ids(raw)
   end
 
   # 無い・空、または整数の列に入る整数（整数の文字列も。XML では数も文字列で届く）なら true
@@ -312,7 +348,8 @@ class StudioSettingsController < ApplicationController
     includes = params[:include].to_s.split(',').map(&:strip)
     {
       include_payload: includes.include?('payload'),
-      include_assignments: includes.include?('assignments')
+      include_assignments: includes.include?('assignments'),
+      include_readable_projects: includes.include?('readable_projects')
     }
   end
 end

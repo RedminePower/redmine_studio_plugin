@@ -31,4 +31,23 @@ class StudioSettingHistory < ActiveRecord::Base
   def deletable?
     !is_current
   end
+
+  # その版の時点の読める範囲（読める範囲を持つ前の履歴は空なので、前からの動きの members と読む）
+  def readable_scope_value
+    readable_scope.presence || StudioSetting::READABLE_MEMBERS
+  end
+
+  # その版の時点の読める範囲のプロジェクトのうち、読む人から見えるもの（消えたプロジェクトは出ない）
+  def visible_readable_projects(user = User.current)
+    return [] unless readable_scope_value == StudioSetting::READABLE_PROJECTS
+
+    ids = begin
+      JSON.parse(readable_project_ids.presence || '[]')
+    rescue JSON::ParserError
+      []
+    end
+    return [] unless ids.is_a?(Array) && ids.any?
+
+    Project.visible(user).where(id: ids).order(:id).to_a
+  end
 end
