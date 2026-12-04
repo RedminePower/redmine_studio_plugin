@@ -115,7 +115,7 @@ Basic のユーザー名が「登録済み OAuth アプリの uid」でない場
 | 区分 | 対象ケース | 適用版 |
 |------|-----------|--------|
 | 全版共通 | [1-1]〜[1-5] / [1-9] / [1-10] / [2-0] / [2-1] | 全版 |
-| Doorkeeper 依存（登録・patch・トークン） | [1-6]〜[1-8]（[1-7-2]・[1-7-3] を含む） / [1-11]〜[1-14] / [2-2]〜[2-7] / [2-9]〜[2-13] | **6.1 以上のみ**（6.1 未満は Doorkeeper 無しでスキップ） |
+| Doorkeeper 依存（登録・patch・トークン） | [1-6]〜[1-8]（[1-7-2]・[1-7-3] を含む） / [1-11]〜[1-14] / [2-2]〜[2-7] / [2-9]〜[2-17] | **6.1 以上のみ**（6.1 未満は Doorkeeper 無しでスキップ） |
 | Doorkeeper なしの挙動（ロード・degradation） | [1-15]〜[1-16] / [2-8] | **6.1 未満のみ** |
 
 6.1 未満では、init.rb の Doorkeeper patch 適用が `defined?(Doorkeeper::OAuth::Client::Credentials)` でガードされ、
@@ -501,7 +501,7 @@ end
 **実行方法:**
 PowerShell で各エンドポイントにリクエストを送信する。
 本 API は**匿名アクセス可**のため、API キーを付与せずに実行する。
-[2-6]・[2-9]〜[2-13] が使うデータ（プロジェクト・利用者・ロール・親チケット・関連の相手のチケット・カテゴリー・版・トークン）は、用意でその場で作る（終わったら消す）。
+[2-6]・[2-9]〜[2-17] が使うデータ（プロジェクト・利用者・管理者の利用者・ロール・親チケット・関連の相手のチケット・カテゴリー・版・設定・トークン）は、用意でその場で作る（終わったら消す）。
 
 **用意（HTTP テストの前に 1 回）:**
 ```ruby
@@ -512,6 +512,8 @@ reg = RedmineStudioPlugin::OauthClient::AppRegistrar
 # 前回の残りを消す
 olds = User.where('login LIKE ?', 'oca_user_%').to_a
 Doorkeeper::AccessToken.where(resource_owner_id: olds.map(&:id)).delete_all if defined?(Doorkeeper::AccessToken)
+BulkWriteRequest.where(user_id: olds.map(&:id)).delete_all
+StudioSetting.where('name LIKE ?', 'OCA_Setting_%').each(&:destroy)
 Project.where('identifier LIKE ?', 'oca-%').each(&:destroy)
 olds.each(&:destroy)
 Role.where('name LIKE ?', 'OCA_Role_%').each(&:destroy)
@@ -529,9 +531,18 @@ parent = Issue.create!(project: pr, tracker: pr.trackers.first, author: admin, s
 partner = Issue.create!(project: pr, tracker: pr.trackers.first, author: admin, subject: "OCA partner #{sfx}", priority: IssuePriority.default || IssuePriority.first)
 cat = pr.issue_categories.create!(name: "oca-cat-#{sfx}")
 ver = Version.create!(project: pr, name: "oca-ver-#{sfx}")
+# [2-17] 用: 管理者の利用者（プロジェクトのメンバー）と、プロジェクトの範囲の設定
+adm = User.new(login: "oca_user_adm_#{sfx}", firstname: 'OCA', lastname: 'Admin', mail: "oca_user_adm_#{sfx}@example.com", status: User::STATUS_ACTIVE)
+adm.admin = true
+adm.password = adm.password_confirmation = "Pw-#{sfx}-a9Z"
+adm.save!
+Member.create!(principal: adm, project: pr, roles: [role])
+rs = StudioSetting.create!(name: "OCA_Setting_#{sfx}", schema_type: 'work', scope_type: 'project', scope_id: pr.id, schema_version: 0, created_by: admin, updated_by: admin)
 app = reg.registered_application
-token = app ? Doorkeeper::AccessToken.create!(application_id: app.id, resource_owner_id: u.id, scopes: RedmineStudioPlugin::OauthClient::ScopeProvider.scope_string, expires_in: 600).plaintext_token : ''
-puts({ ProjectId: pr.identifier, ParentIssueId: parent.id, PartnerIssueId: partner.id, CategoryName: cat.name, VersionId: ver.id, Token: token, ClientId: app&.uid.to_s, HasDoorkeeper: defined?(Doorkeeper) ? 'true' : 'false' }.to_json)
+scopes = RedmineStudioPlugin::OauthClient::ScopeProvider.scope_string
+token = app ? Doorkeeper::AccessToken.create!(application_id: app.id, resource_owner_id: u.id, scopes: scopes, expires_in: 600).plaintext_token : ''
+admin_token = app ? Doorkeeper::AccessToken.create!(application_id: app.id, resource_owner_id: adm.id, scopes: scopes, expires_in: 600).plaintext_token : ''
+puts({ ProjectId: pr.identifier, ProjectNum: pr.id, TrackerId: pr.trackers.first.id, ParentIssueId: parent.id, PartnerIssueId: partner.id, CategoryName: cat.name, VersionId: ver.id, SettingId: rs.id, RequestId: "oca-#{sfx}", Token: token, AdminToken: admin_token, ClientId: app&.uid.to_s, HasDoorkeeper: defined?(Doorkeeper) ? 'true' : 'false' }.to_json)
 ```
 
 **後片付け（HTTP テストのあとに 1 回）:**
@@ -539,10 +550,13 @@ puts({ ProjectId: pr.identifier, ParentIssueId: parent.id, PartnerIssueId: partn
 User.current = User.find(1)
 olds = User.where('login LIKE ?', 'oca_user_%').to_a
 Doorkeeper::AccessToken.where(resource_owner_id: olds.map(&:id)).delete_all if defined?(Doorkeeper::AccessToken)
+BulkWriteRequest.where(user_id: olds.map(&:id)).delete_all
+StudioSetting.where('name LIKE ?', 'OCA_Setting_%').each(&:destroy)
 Project.where('identifier LIKE ?', 'oca-%').each(&:destroy)
 olds.each(&:destroy)
 Role.where('name LIKE ?', 'OCA_Role_%').each(&:destroy)
-left = Project.where('identifier LIKE ?', 'oca-%').count + User.where('login LIKE ?', 'oca_user_%').count + Role.where('name LIKE ?', 'OCA_Role_%').count
+left = Project.where('identifier LIKE ?', 'oca-%').count + User.where('login LIKE ?', 'oca_user_%').count + Role.where('name LIKE ?', 'OCA_Role_%').count +
+       StudioSetting.where('name LIKE ?', 'OCA_Setting_%').count
 puts left.zero? ? 'cleaned' : "left=#{left}"
 ```
 
@@ -863,6 +877,94 @@ if ('{HasDoorkeeper}' -notin 'true', 'false') {
 ```
 
 **期待結果:** `True`（期日を変えられる。`manage_versions` がスコープに無いと 403 になる）
+
+---
+
+> **[2-14]〜[2-17] は、プラグインが足した API を OAuth でつないで使う試験（Doorkeeper 依存）。6.1 以上のみ実行し、6.1 未満ではスキップする。**
+>
+> トークンは [2-9]〜[2-13] と同じスコープで作る。`{ProjectNum}` はプロジェクトの番号、`{TrackerId}` はプロジェクトのトラッカー。
+> [2-17] は、用意で作った管理者の利用者（プロジェクトのメンバー）のトークン（`{AdminToken}`）と、プロジェクトの範囲の設定（`{SettingId}`）を使う。
+
+### [2-14] OAuth: 新しいチケットの項目の決まりが取れる
+
+```powershell
+if ('{HasDoorkeeper}' -notin 'true', 'false') {
+  throw 'HasDoorkeeper が true / false でない（用意の出力を確かめる）'
+} elseif ('{HasDoorkeeper}' -eq 'false') {
+  'SKIP: 6.1 未満（Doorkeeper なし）'
+} else {
+  $r = Invoke-RestMethod -Uri '{BaseUrl}/new_issue_fields.json?project_ids={ProjectNum}' -Headers @{ Authorization = 'Bearer {Token}' }
+  $p = @($r.new_issue_fields)[0]
+  "$($p.project.id -eq {ProjectNum}) $($null -eq $p.reason) $(@($p.trackers)[0].creatable)"
+}
+```
+
+**期待結果:** `True True True`（200 でプロジェクトの決まりが返り、`not_found` にならない。トラッカーは作れる。`add_issues` がスコープに無いと `creatable` が false になる）
+
+---
+
+### [2-15] OAuth: チケットをまとめて作れる（全部取り消し）
+
+```powershell
+if ('{HasDoorkeeper}' -notin 'true', 'false') {
+  throw 'HasDoorkeeper が true / false でない（用意の出力を確かめる）'
+} elseif ('{HasDoorkeeper}' -eq 'false') {
+  'SKIP: 6.1 未満（Doorkeeper なし）'
+} else {
+  # 親と子の 2 行を atomic で作る（作ったチケットは後片付けでプロジェクトごと消える）
+  $body = @{ atomic = $true; request_id = '{RequestId}'; operations = @(
+    @{ op = 'create'; key = 'p'; issue = @{ project_id = {ProjectNum}; tracker_id = {TrackerId}; subject = 'oauth bulk parent' } },
+    @{ op = 'create'; key = 'c'; parent_key = 'p'; issue = @{ project_id = {ProjectNum}; tracker_id = {TrackerId}; subject = 'oauth bulk child' } }
+  ) } | ConvertTo-Json -Depth 10 -Compress
+  $r = Invoke-WebRequest -Uri '{BaseUrl}/issues/bulk_write.json' -Method Post -Headers @{ Authorization = 'Bearer {Token}' } -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -SkipHttpErrorCheck
+  $j = $r.Content | ConvertFrom-Json
+  $res = @($j.results)
+  "$([int]$r.StatusCode) $($j.committed) $($res[0].success) $($res[1].success) $($res[1].issue.parent.id -eq $res[0].issue.id)"
+}
+```
+
+**期待結果:** `200 True True True True`（2 行とも作れて確定し、子は親の配下に入る。`add_issues` がスコープに無いと行が作れない）
+
+---
+
+### [2-16] OAuth: まとめて作った結果を問い合わせられる
+
+[2-15] の後に流す。
+
+```powershell
+if ('{HasDoorkeeper}' -notin 'true', 'false') {
+  throw 'HasDoorkeeper が true / false でない（用意の出力を確かめる）'
+} elseif ('{HasDoorkeeper}' -eq 'false') {
+  'SKIP: 6.1 未満（Doorkeeper なし）'
+} else {
+  $r = Invoke-WebRequest -Uri '{BaseUrl}/bulk_write_requests/{RequestId}.json' -Headers @{ Authorization = 'Bearer {Token}' } -SkipHttpErrorCheck
+  $j = $r.Content | ConvertFrom-Json
+  $res = @($j.results)
+  "$([int]$r.StatusCode) $($j.committed) $($j.replayed) $(($res | Where-Object { $_.success }).Count) $($res[1].issue.parent.id -eq $res[0].issue.id)"
+}
+```
+
+**期待結果:** `200 True True 2 True`（[2-15] の結果が返り、2 行とも見える。`view_issues` がスコープに無いと、行が `missing` になる）
+
+---
+
+### [2-17] OAuth: 管理者でも、OAuth では設定の物理削除（`force`）ができない
+
+```powershell
+if ('{HasDoorkeeper}' -notin 'true', 'false') {
+  throw 'HasDoorkeeper が true / false でない（用意の出力を確かめる）'
+} elseif ('{HasDoorkeeper}' -eq 'false') {
+  'SKIP: 6.1 未満（Doorkeeper なし）'
+} else {
+  $h = @{ Authorization = 'Bearer {AdminToken}' }
+  $d = Invoke-WebRequest -Uri '{BaseUrl}/studio_settings/{SettingId}.json?force=1' -Method Delete -Headers $h -SkipHttpErrorCheck
+  # 消えていないこと（メンバーなので読める）
+  $g = Invoke-WebRequest -Uri '{BaseUrl}/studio_settings/{SettingId}.json' -Headers $h -SkipHttpErrorCheck
+  "$([int]$d.StatusCode) $([int]$g.StatusCode)"
+}
+```
+
+**期待結果:** `403 200`（OAuth でつないだ管理者は、スコープに admin が無いので管理者として扱われない。プロジェクトのメンバーなので書き換えの確かめは通るが、物理削除は管理者だけなので 403。設定は残る）
 
 ---
 

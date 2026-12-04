@@ -11,15 +11,17 @@ Redmine Studio の汎用設定を Redmine サーバー側に保存・取得す�
 - 本人の設定（`scope_type = user`。1 人に 1 種類 1 つ・本人と admin だけが書ける・履歴なし・削除は物理削除・利用者を削除すると一緒に消える）
 - 版（`version`）による書き込みの衝突検出と、版だけを返すエンドポイント（`versions`）
 - 送った値の形と長さの検証（形の違う値・長すぎる値・実在しないプロジェクトを、何が悪いかの分かる 422 で断る）
+- 読める範囲（`readable_scope` = `members`・`projects`・`all`。project スコープの設定を、範囲のプロジェクトのメンバー以外にも読ませる。書けるのはメンバーと admin だけ）と、プロジェクトで使える設定の絞り込み（`usable_in_project_id`）
 
 ## 機能の内部実装
 
 | 項目 | 値 |
 |------|-----|
-| モデル | `StudioSetting`, `StudioSettingAssignment`, `StudioSettingHistory` |
-| DBテーブル | `studio_settings`, `studio_setting_assignments`, `studio_setting_histories` |
+| モデル | `StudioSetting`, `StudioSettingAssignment`, `StudioSettingHistory`, `StudioSettingReadableProject` |
+| DBテーブル | `studio_settings`, `studio_setting_assignments`, `studio_setting_histories`, `studio_setting_readable_projects` |
 | コントローラ | `StudioSettingsController`, `StudioSettingUsersController`, `UserStudioSettingsController`, `StudioSettingHistoriesController` |
-| パッチ | `User` に `RedmineStudioPlugin::StudioSettings::UserPatch`（利用者の削除のあとに本人の設定を消す）、`Project` に `RedmineStudioPlugin::StudioSettings::ProjectPatch`（プロジェクトの削除のあとにその範囲の設定を消す） |
+| パッチ | `User` に `RedmineStudioPlugin::StudioSettings::UserPatch`（利用者の削除のあとに本人の設定を消す）、`Project` に `RedmineStudioPlugin::StudioSettings::ProjectPatch`（プロジェクトの削除のあとにその範囲の設定を消し、ほかの設定の読める範囲からも外す） |
+| 対象の Redmine | 5.x / 6.x / 7.x |
 | 認証 | API キー必須（未認証で 401） |
 
 ### API エンドポイント
@@ -88,6 +90,7 @@ Redmine 標準の形式切り替え機構により両形式に対応している
     "schema_type": "review",
     "scope_type": "global",
     "scope_id": null,
+    "readable_scope": "members",
     "schema_version": 0,
     "version": 1,
     "payload": "{...}",
@@ -95,7 +98,8 @@ Redmine 標準の形式切り替え機構により両形式に対応している
     "created_by": { "id": 1, "name": "Admin" },
     "updated_on": "2026-02-19T...",
     "updated_by": { "id": 1, "name": "Admin" },
-    "deleted_on": null
+    "deleted_on": null,
+    "editable": true
   }
 }
 ```
@@ -178,6 +182,7 @@ user スコープでは `expected_version` が必須（無ければ 422 `expecte
       "schema_type": "review",
       "scope_type": "project",
       "scope_id": 1,
+      "readable_scope": "members",
       "schema_version": 2,
       "change_type": "update",
       "restored_from_version": null,
@@ -204,6 +209,7 @@ user スコープでは `expected_version` が必須（無ければ 422 `expecte
     "schema_type": "review",
     "scope_type": "project",
     "scope_id": 1,
+    "readable_scope": "members",
     "schema_version": 2,
     "change_type": "update",
     "restored_from_version": null,
@@ -230,6 +236,9 @@ user スコープでは `expected_version` が必須（無ければ 422 `expecte
 - `include=payload` - payload フィールドを含める（一覧取得時）
 - `include=assignments` - assignments フィールドを含める（設定取得時）
 - `include=payload,assignments` - 複数指定可能
+- `include=readable_projects` - 読める範囲に選んだプロジェクト（読む人から見えるものだけ）を含める（設定の一覧・取得・作成と更新の返事、履歴）
+
+**絞り込み:** 一覧の `usable_in_project_id=N` で、プロジェクト N で使える設定に絞る（一覧の外に `creatable` が付く）。`project` の範囲で、読む人から見えないプロジェクトの `scope_id` は `null` で返る（管理者は除く）
 
 ---
 
@@ -250,7 +259,7 @@ docker exec -u redmine -w /usr/src/redmine {Container} bundle exec rails runner 
 - `-u redmine` を付けずに root で動かすと、ログや `files` の中に root の持ち物のファイルができ、あとで Redmine から書けなくなることがある。root が要る手順だけ `-u` を付けずに行う
 - `SQLite3::BusyException`（database is locked）が出たときは、少し待ってそのバッチを流し直す
 
-### フェーズ 1: Runner テスト（バッチ 1-4）
+### フェーズ 1: Runner テスト（バッチ 1-5）
 
 プラグインの登録状態と、設定・履歴・可視性の動きを確認する。
 
@@ -258,6 +267,7 @@ docker exec -u redmine -w /usr/src/redmine {Container} bundle exec rails runner 
 - バッチ 2: [1-13] ～ [1-29] を1つのスクリプトにまとめて実行（履歴機能）
 - バッチ 3: [1-30] ～ [1-35] を1つのスクリプトにまとめて実行（可視性・属性名の翻訳）
 - バッチ 4: [1-36] ～ [1-54] を1つのスクリプトにまとめて実行（本人の設定と版、利用者・プロジェクトの削除の後片付け、入力の検証、割り当ての相手、割り当ての重複、置き換えのやり直し、本人の設定を作るときの競合）
+- バッチ 5: [1-55] ～ [1-61] を1つのスクリプトにまとめて実行（読める範囲）。そのあと [1-62] を手順どおり分けて流す（マイグレーションの down／up。終わったらコンテナを再起動する）
 - どの試験も、要るデータをその場で作って消し、前の試験が作った物に頼らない。バッチの順・分け方は変えてよく、1 つずつでも流せる
 
 ### フェーズ 2: HTTP テスト
@@ -1917,7 +1927,7 @@ proj.destroy
 **期待結果:**
 - `true` が 13 回
 
-### [1-50] 割り当てられる相手（割り当てる人から見える・有効な利用者、project の設定はメンバーだけ）
+### [1-50] 割り当てられる相手（割り当てる人から見える・有効な利用者、project の設定はその設定を読める人だけ）
 
 **確認方法:**
 ```ruby
@@ -1991,8 +2001,8 @@ begin
   # ロック中・匿名は、管理者でも割り当てられない
   puts check.(g, locked.id, admin) == "User does not exist: #{locked.id}"
   puts check.(g, User.anonymous.id, admin) == "User does not exist: #{User.anonymous.id}"
-  # project の設定は、そのプロジェクトのメンバーにだけ（管理者はメンバーでなくても開けるので割り当てられる）
-  puts check.(pa, nonmember.id, admin) == "User is not a member of the project: #{nonmember.id}"
+  # project の設定は、その設定を読める人にだけ（ここでは読める範囲が members なのでメンバー。管理者はメンバーでなくても開けるので割り当てられる）
+  puts check.(pa, nonmember.id, admin) == "User cannot read this setting: #{nonmember.id}"
   puts admin.member_of?(Project.find(pa.scope_id)) == false && check.(pa, member.id, admin) == 'ok' && check.(pa, admin.id, admin) == 'ok'
   # 見えず、しかもメンバーでない人も、いない人と同じ文（メンバーかどうかで、いることを知らせない）
   puts check.(pa, hidden.id, limited) == "User does not exist: #{hidden.id}"
@@ -2316,10 +2326,364 @@ end
 
 ---
 
+## 1D. 読める範囲（Runner テスト）
+
+project スコープの設定の読める範囲（`readable_scope`・`readable_project_ids`）を確かめる。読めるのは admin・範囲のプロジェクトのメンバー・`all` ならログインしている人・`projects` なら選んだプロジェクトのメンバー。書けるのは admin と範囲のプロジェクトのメンバーだけ。global・本人の設定は今のまま。Redmine 5.x / 6.x / 7.x のそれぞれで流す。
+
+[1-56] ～ [1-61] は、頭に下の「1D の用意」を置き、`begin`〜`ensure` の最後に `rs_cleanup.call` を流す（その場で作ったものを消す。1 つずつでも流せる）。
+
+### 1D の用意
+
+```ruby
+# 見る人・プロジェクトを、その場で作る（終わったら rs_cleanup で消す）
+admin = User.find_by_login('{Username}')
+User.current = admin
+rs_sfx = SecureRandom.hex(3)
+t = "rt_readable_#{rs_sfx}"
+rs_made = { projects: [], users: [], roles: [] }
+rs_cleanup = -> {
+  User.current = admin
+  StudioSetting.where('schema_type LIKE ?', "#{t}%").destroy_all
+  rs_made[:projects].reverse_each { |pr| Project.find_by(id: pr.id)&.destroy }
+  rs_made[:users].each { |u| u.destroy if User.exists?(u.id) }
+  rs_made[:roles].each { |r| r.destroy if Role.exists?(r.id) }
+}
+rs_user = ->(name) {
+  u = User.new(login: "rs_#{name}_#{rs_sfx}", firstname: 'Rs', lastname: name, mail: "rs_#{name}_#{rs_sfx}@example.com")
+  u.password = u.password_confirmation = 'password123'
+  u.save!
+  rs_made[:users] << u
+  u
+}
+rs_project = ->(name, is_public) {
+  pr = Project.new(name: "Rs_#{name}_#{rs_sfx}", identifier: "rs-#{name.downcase}-#{rs_sfx}", is_public: is_public)
+  pr.save!
+  rs_made[:projects] << pr
+  pr
+}
+rs_role = Role.create!(name: "Rs_#{rs_sfx}", permissions: [:view_issues], users_visibility: 'all')
+rs_made[:roles] << rs_role
+# home：設定の範囲（非公開）。share：読める範囲に選ぶ（公開なので owner から見える）。
+# secret：admin だけが見える（非公開・メンバーなし）。other：だれもメンバーでない（公開）
+home = rs_project.call('Home', false)
+share = rs_project.call('Share', true)
+secret = rs_project.call('Secret', false)
+other = rs_project.call('Other', true)
+# owner：home のメンバー（書ける）。sharer：share のメンバー。outsider：どこのメンバーでもない
+owner = rs_user.call('owner')
+sharer = rs_user.call('sharer')
+outsider = rs_user.call('outsider')
+Member.create!(principal: owner, project: home, roles: [rs_role])
+Member.create!(principal: sharer, project: share, roles: [rs_role])
+[owner, sharer, outsider].each(&:reload)
+# project の設定を作る（ids は読める範囲のプロジェクト。nil なら送らない。writer が書く）
+rs_setting = ->(readable_scope, ids = nil, writer = admin, scope_id = home.id) {
+  s = StudioSetting.new(name: "Rs_#{readable_scope}", schema_type: t, scope_type: 'project', scope_id: scope_id,
+                        readable_scope: readable_scope, schema_version: 0, created_by: writer, updated_by: writer)
+  s.assign_readable_project_ids(ids, writer) unless ids.nil?
+  raise s.errors.full_messages.join(', ') unless s.create_with_history(writer) == :created
+  s
+}
+rs_global = -> {
+  StudioSetting.create!(name: 'Rs_global', schema_type: t, scope_type: 'global', schema_version: 0, created_by: admin, updated_by: admin)
+}
+# 読める範囲の表にある番号（見えるかを問わない）
+rp_ids = ->(s) { s.readable_projects.reload.pluck(:project_id).sort }
+```
+
+### [1-55] 読める範囲の列・表・索引
+
+用意は要らない。
+
+**確認方法:**
+```ruby
+conn = ActiveRecord::Base.connection
+c = StudioSetting.columns_hash['readable_scope']
+puts c.present? && c.null == false && c.default == 'members'
+puts conn.table_exists?(:studio_setting_readable_projects)
+idx = conn.indexes(:studio_setting_readable_projects)
+puts idx.any? { |i| i.columns == %w[setting_id project_id] && i.unique }
+puts idx.any? { |i| i.columns == %w[project_id] }
+h = StudioSettingHistory.columns_hash
+puts h['readable_scope'].present? && h['readable_scope'].null && h['readable_project_ids'].present?
+```
+
+**期待結果:**
+- `true` が 5 回（設定の `readable_scope` は空を許さず既定 `members`／読める範囲の表がある／（設定, プロジェクト）の一意索引とプロジェクトの索引／履歴に 2 列。履歴の `readable_scope` は空を許す）
+
+### [1-56] 読めるか・直せるか（だれ×読める範囲の種類）
+
+**確認方法:**（頭に「1D の用意」を置く）
+```ruby
+begin
+  rows = {
+    'members' => rs_setting.call('members'),
+    'projects' => rs_setting.call('projects', [share.id]),
+    'projects0' => rs_setting.call('projects', []),
+    'all' => rs_setting.call('all'),
+    'global' => rs_global.call
+  }
+  users = [admin, owner, sharer, outsider]
+  rows.each do |label, s|
+    # R＝読める、W＝書ける。visible スコープ（一覧）でも同じに絞られるか
+    cells = users.map { |u| "#{s.visible?(u) ? 'R' : '-'}#{s.editable?(u) ? 'W' : '-'}" }
+    same = users.all? { |u| StudioSetting.visible(u).where(id: s.id).exists? == s.visible?(u) }
+    puts "#{label}: #{cells.join(' ')} #{same}"
+  end
+ensure
+  rs_cleanup.call
+end
+```
+
+**期待結果:**（admin・owner・sharer・outsider の順）
+- `members: RW RW -- -- true`
+- `projects: RW RW R- -- true`
+- `projects0: RW RW -- -- true`（選んだプロジェクトが 0 件は members と同じ）
+- `all: RW RW R- R- true`
+- `global: RW RW RW RW true`（global は今のまま。だれでも読めて書ける）
+
+### [1-57] プロジェクトで使える設定（usable_in_project）
+
+**確認方法:**（頭に「1D の用意」を置く）
+```ruby
+begin
+  g = rs_global.call
+  s_m = rs_setting.call('members')
+  s_p = rs_setting.call('projects', [share.id])
+  s_a = rs_setting.call('all')
+  s_o = rs_setting.call('members', nil, admin, other.id)
+  mine = StudioSetting.create!(name: 'Rs_user', schema_type: t, scope_type: 'user', scope_id: admin.id, schema_version: 0, created_by: admin, updated_by: admin)
+  usable = ->(project_id) { StudioSetting.where(schema_type: t).usable_in_project(project_id).order(:id).pluck(:id) }
+  puts usable.call(home.id) == [g, s_m, s_p, s_a].map(&:id).sort
+  puts usable.call(share.id) == [g, s_p, s_a].map(&:id).sort
+  puts usable.call(other.id) == [g, s_a, s_o].map(&:id).sort
+  # 読めるかは visible で別に絞る
+  puts StudioSetting.visible(sharer).where(schema_type: t).usable_in_project(share.id).order(:id).pluck(:id) == [g, s_p, s_a].map(&:id).sort
+  puts StudioSetting.visible(outsider).where(schema_type: t).usable_in_project(home.id).order(:id).pluck(:id) == [g, s_a].map(&:id).sort
+  # 本人の設定は入らない
+  puts !usable.call(home.id).include?(mine.id)
+ensure
+  rs_cleanup.call
+end
+```
+
+**期待結果:**
+- `true` が 6 回（global・範囲が N・`all`・`projects` で N を選んだもの が入る）
+
+### [1-58] 読める範囲の書き込み（重複・範囲のプロジェクト・見えないプロジェクト・省いたとき・種類の変更・範囲の付け替え）
+
+**確認方法:**（頭に「1D の用意」を置く）
+```ruby
+begin
+  # 重複をまとめ、範囲のプロジェクト自身は外す
+  s = rs_setting.call('projects', [share.id, share.id, home.id])
+  puts rp_ids.call(s) == [share.id]
+  # admin が、owner から見えない secret を足す。返すときは読む人から見えるものだけ
+  puts s.update_with_history({}, admin, readable_project_ids: [share.id, secret.id]) == :saved && rp_ids.call(s) == [share.id, secret.id].sort
+  puts s.visible_readable_project_refs(owner).map(&:id) == [share.id] && s.visible_readable_project_refs(admin).map(&:id) == [share.id, secret.id].sort
+  # owner が見える分を空にして保存しても、見えない secret は残る
+  puts s.update_with_history({}, owner, readable_project_ids: []) == :saved && rp_ids.call(s) == [secret.id]
+  # 送らなければ変えない
+  puts s.update_with_history({ 'name' => 'renamed' }, owner) == :saved && rp_ids.call(s) == [secret.id]
+  # 今の一覧にある見えない secret でも、送れば断る（一覧にあるかを探れないように）。一覧も版も変わらない
+  v0 = s.reload.version
+  r0 = s.update_with_history({}, owner, readable_project_ids: [secret.id])
+  m0 = I18n.with_locale(:en) { s.errors.full_messages }
+  s.reload
+  puts r0 == :invalid && m0 == ["Readable projects contains projects that do not exist: #{secret.id}"]
+  puts rp_ids.call(s) == [secret.id] && s.version == v0
+
+  # 見えない・無いプロジェクトを新しく足すと断る（同じメッセージ）。何も変わらない
+  s2 = rs_setting.call('projects', [share.id])
+  v = s2.reload.version
+  r1 = s2.update_with_history({}, owner, readable_project_ids: [share.id, secret.id])
+  m1 = I18n.with_locale(:en) { s2.errors.full_messages }
+  s2.reload
+  r2 = s2.update_with_history({}, owner, readable_project_ids: [share.id, 999_999])
+  m2 = I18n.with_locale(:en) { s2.errors.full_messages }
+  s2.reload
+  puts r1 == :invalid && m1 == ["Readable projects contains projects that do not exist: #{secret.id}"]
+  puts r2 == :invalid && m2 == ['Readable projects contains projects that do not exist: 999999']
+  puts rp_ids.call(s2) == [share.id] && s2.version == v
+
+  # projects 以外にすると、見えないものも含めて一覧を空にする。projects に戻しても戻らない
+  puts s.reload.update_with_history({ 'readable_scope' => 'members' }, owner) == :saved && rp_ids.call(s) == []
+  puts s.reload.update_with_history({ 'readable_scope' => 'projects' }, owner) == :saved && rp_ids.call(s) == []
+
+  # admin が範囲を付け替えると、新しい範囲のプロジェクトを一覧から外す
+  s3 = rs_setting.call('projects', [share.id, other.id])
+  puts s3.update_with_history({ 'scope_id' => share.id }, admin) == :saved && rp_ids.call(s3) == [other.id]
+
+  # アーカイブしたプロジェクトは、admin でも足せない（見えない・無いものと同じ 422）。一覧は変わらない
+  s4 = rs_setting.call('projects', [share.id])
+  other.archive
+  r4 = s4.update_with_history({}, admin, readable_project_ids: [share.id, other.id])
+  m4 = I18n.with_locale(:en) { s4.errors.full_messages }
+  puts r4 == :invalid && m4 == ["Readable projects contains projects that do not exist: #{other.id}"] && rp_ids.call(s4.reload) == [share.id]
+ensure
+  rs_cleanup.call
+end
+```
+
+**期待結果:**
+- `true` が 14 回
+
+### [1-59] 読める範囲の検証のメッセージ
+
+**確認方法:**（頭に「1D の用意」を置く）
+```ruby
+begin
+  attrs = { name: 'n', schema_type: t, scope_type: 'project', scope_id: home.id, schema_version: 0, created_by: admin, updated_by: admin }
+  msgs = ->(s, locale = :en) { I18n.with_locale(locale) { s.valid?; s.errors.full_messages } }
+  # 決まった値でない（大文字小文字も区別する）
+  puts msgs.call(StudioSetting.new(attrs.merge(readable_scope: 'foo'))) == ['Readable scope is not included in the list']
+  puts msgs.call(StudioSetting.new(attrs.merge(readable_scope: 'All'))) == ['Readable scope is not included in the list']
+  # project 以外の範囲で members 以外
+  g = StudioSetting.new(attrs.merge(scope_type: 'global', scope_id: nil, readable_scope: 'all'))
+  puts msgs.call(g) == ['Readable scope must be members unless the setting is a project setting']
+  puts msgs.call(g, :ja) == ['読める範囲 を members 以外にできるのはプロジェクトの設定だけです']
+  u = StudioSetting.new(attrs.merge(scope_type: 'user', scope_id: admin.id, readable_scope: 'projects'))
+  puts msgs.call(u) == ['Readable scope must be members unless the setting is a project setting']
+  # projects でないのに一覧を送った（空の配列も）
+  m = StudioSetting.new(attrs.merge(readable_scope: 'members'))
+  m.assign_readable_project_ids([], admin)
+  puts msgs.call(m) == ['Readable projects can be given only when the readable scope is projects']
+  # 101 個以上（重複をまとめた後で数える）
+  many = StudioSetting.new(attrs.merge(readable_scope: 'projects'))
+  many.assign_readable_project_ids((1..101).map { |i| 900_000 + i }, admin)
+  puts msgs.call(many) == ['Readable projects can have at most 100 projects']
+  dup = StudioSetting.new(attrs.merge(readable_scope: 'projects'))
+  dup.assign_readable_project_ids([share.id] * 101, admin)
+  puts dup.valid?
+  # ちょうど 100 個は、数では断らない（無いプロジェクトなので、無いという文だけが出る）
+  fake = (1..100).map { |i| 900_000 + i }
+  hundred = StudioSetting.new(attrs.merge(readable_scope: 'projects'))
+  hundred.assign_readable_project_ids(fake, admin)
+  puts msgs.call(hundred) == ["Readable projects contains projects that do not exist: #{fake.join(', ')}"]
+  # 範囲のプロジェクト自身も、外す前の送った数に入る（ほかの 100 個＋home で 101 個）
+  with_home = StudioSetting.new(attrs.merge(readable_scope: 'projects'))
+  with_home.assign_readable_project_ids(fake + [home.id], admin)
+  puts msgs.call(with_home) == ['Readable projects can have at most 100 projects']
+ensure
+  rs_cleanup.call
+end
+```
+
+**期待結果:**
+- `true` が 10 回
+
+### [1-60] 履歴に写る・［復元］で戻らない
+
+**確認方法:**（頭に「1D の用意」を置く）
+```ruby
+begin
+  s = rs_setting.call('members')                                                    # 履歴 1
+  s.update_with_history({ 'readable_scope' => 'projects', 'payload' => '{"v":2}' }, admin,
+                        readable_project_ids: [share.id, secret.id])               # 履歴 2
+  s.update_with_history({ 'readable_scope' => 'all', 'payload' => '{"v":3}' }, admin) # 履歴 3
+  h = ->(v) { s.histories.find_by(version: v) }
+  puts h.call(1).readable_scope_value == 'members' && JSON.parse(h.call(1).readable_project_ids) == []
+  puts h.call(2).readable_scope_value == 'projects' && JSON.parse(h.call(2).readable_project_ids) == [share.id, secret.id].sort
+  # 返すときは読む人から見えるものだけ（owner から secret は見えない）
+  puts h.call(2).visible_readable_projects(owner).map(&:id) == [share.id] &&
+       h.call(2).visible_readable_projects(admin).map(&:id) == [share.id, secret.id].sort
+  # 版 2 に復元しても、読める範囲は all のまま（中身だけ戻る）。復元の履歴には今の読める範囲が写る
+  puts s.reload.restore_from_version(2, admin) && s.reload.readable_scope == 'all' && rp_ids.call(s) == [] && s.payload == '{"v":2}'
+  puts h.call(4).change_type == 'restore' && h.call(4).readable_scope_value == 'all'
+  # 読める範囲を持つ前の履歴（readable_scope が空）は members と読む
+  h.call(1).update_column(:readable_scope, nil)
+  puts h.call(1).readable_scope_value == 'members' && h.call(1).visible_readable_projects(admin) == []
+ensure
+  rs_cleanup.call
+end
+```
+
+**期待結果:**
+- `true` が 6 回
+
+### [1-61] プロジェクトを削除すると、ほかの設定の読める範囲から外れる
+
+**確認方法:**（頭に「1D の用意」を置く）
+```ruby
+begin
+  gone = rs_project.call('Gone', true)
+  goner = rs_user.call('goner')
+  Member.create!(principal: goner, project: gone, roles: [rs_role])
+  s = rs_setting.call('projects', [share.id, gone.id])
+  only = rs_setting.call('projects', [gone.id])
+  before = only.visible?(goner.reload)
+  gone.destroy
+  puts !StudioSettingReadableProject.where(project_id: gone.id).exists?
+  puts StudioSetting.exists?(s.id) && rp_ids.call(s) == [share.id] && s.reload.readable_scope == 'projects'
+  # 選んだプロジェクトが 0 件になっても種類は書き換えない（members と同じ読める範囲）
+  puts before && only.reload.readable_scope == 'projects' && rp_ids.call(only) == [] && !only.visible?(goner.reload)
+  # 履歴に写した番号はそのまま残るが、返すときには出ない
+  hist = s.histories.find_by(version: 1)
+  puts JSON.parse(hist.readable_project_ids).include?(gone.id) && hist.visible_readable_projects(admin).map(&:id) == [share.id]
+ensure
+  rs_cleanup.call
+end
+```
+
+**期待結果:**
+- `true` が 4 回
+
+### [1-62] 読める範囲のマイグレーションを戻して、また進める（down／up）
+
+「1D の用意」は要らない。表の形を変えるので、バッチ 5 の最後に、ほかの試験と分けて流す。読める範囲の列と表が消えて戻ること、前からある設定がそのまま残り `members` に戻ることを確かめる。依頼番号の表（011）も一緒に戻って作り直される（中身は消える）。
+
+**確認方法:**
+
+1. 戻す前に、確かめに使う設定を作る（Runner）:
+   ```ruby
+   admin = User.find_by_login('{Username}')
+   s = StudioSetting.create!(name: 'rs_mig', schema_type: "rt_mig_#{SecureRandom.hex(3)}", scope_type: 'global', schema_version: 0, created_by: admin, updated_by: admin)
+   s.create_history('create', admin)
+   puts s.id
+   ```
+   出た番号を、下の `MIG_ID` に入れる。
+2. 010 の前（009）まで戻す（bash）:
+   ```bash
+   docker exec -u redmine -w /usr/src/redmine {Container} bundle exec rake redmine:plugins:migrate NAME=redmine_studio_plugin VERSION=9
+   ```
+3. 戻した後の形を確かめる（Runner）:
+   ```ruby
+   conn = ActiveRecord::Base.connection
+   puts !conn.column_exists?(:studio_settings, :readable_scope)
+   puts !conn.table_exists?(:studio_setting_readable_projects)
+   puts !conn.column_exists?(:studio_setting_histories, :readable_scope) && !conn.column_exists?(:studio_setting_histories, :readable_project_ids)
+   puts !conn.table_exists?(:bulk_write_requests)
+   puts conn.select_value("SELECT COUNT(*) FROM studio_settings WHERE id = #{MIG_ID}").to_i == 1
+   ```
+4. 最後まで進める（bash）:
+   ```bash
+   docker exec -u redmine -w /usr/src/redmine {Container} bundle exec rake redmine:plugins:migrate NAME=redmine_studio_plugin
+   ```
+5. 進めた後を確かめ、作った設定を消す（Runner）:
+   ```ruby
+   conn = ActiveRecord::Base.connection
+   puts conn.column_exists?(:studio_settings, :readable_scope) && conn.table_exists?(:studio_setting_readable_projects)
+   puts conn.table_exists?(:bulk_write_requests)
+   s = StudioSetting.find(MIG_ID)
+   puts s.readable_scope == 'members' && s.readable_projects.empty?
+   # 前からある履歴は、読める範囲が空（members と読む）
+   h = s.histories.find_by(version: 1)
+   puts h.readable_scope.nil? && h.readable_scope_value == 'members'
+   s.destroy
+   ```
+6. コンテナを再起動する（Puma が覚えている表の形を読み直させる。HTTP テストの前に要る）
+
+**期待結果:**
+- 3. で `true` が 5 回
+- 5. で `true` が 4 回
+- 2.・4. のマイグレーションがエラーなく終わる
+
+---
+
 ## 2. HTTP テスト
 
 **実行方法:**
-PowerShell で、この章（2・2B・2C・2D）の powershell のブロックを、**1 つの PowerShell の中で上から順にすべて流す**（各節の「事前準備」のブロックも含む）。前のブロックで入れた変数（`$ApiKey`・`$SettingId`・`$historyTestSettingId`・`$PersonalId` など）を後のブロックで使うので、順番を変えない。
+PowerShell で、この章（2・2B・2C・2D・2E）の powershell のブロックを、**1 つの PowerShell の中で上から順にすべて流す**（各節の「事前準備」のブロックも含む）。2E は、2E の頭の「2E の用意」を Runner で 1 回流してから流す。前のブロックで入れた変数（`$ApiKey`・`$SettingId`・`$historyTestSettingId`・`$PersonalId` など）を後のブロックで使うので、順番を変えない。
 流す前に「用意」を Runner で 1 回流し、最後の行の JSON の値を、各ブロックの `{ProjectId}`・`{MemberKey}` などに入れる。`{ApiKey}` は admin の API キー。流し終えたら「後片付け」を Runner で 1 回流す。
 HTTP テストで作る物は、どれも `sshttp` で始まる名前（設定は schema_type、利用者は login、プロジェクトは identifier、ロールは名前）にしてあり、用意の頭と後片付けでまとめて消す。そのため、空の DB でも、前の残りがあっても、何度流しても同じ結果になる。
 
@@ -4009,7 +4373,7 @@ $body = @{ version = 1 } | ConvertTo-Json
 
 ### [2-22b] 割り当ての相手：見えない人は断り、使えなくなった割り当ては残すが本人の一覧に出さない
 
-割り当てられるのは、割り当てる人から見える・有効な利用者だけ。見えない人は、いない人と同じ返事で断る。project の設定は、そのプロジェクトのメンバーにだけ割り当てる。割り当ての一覧では、見る人から見えない人の名前を出さない。範囲が変わるなどで使えなくなった割り当ては消さないが、本人の設定一覧には出さない。置き換えでは、今いる人は確かめ直さずに残し、断ったときは何も変えない。
+割り当てられるのは、割り当てる人から見える・有効な利用者だけ。見えない人は、いない人と同じ返事で断る。project の設定は、その設定を読める人にだけ割り当てる（読める範囲が members ならメンバー）。割り当ての一覧では、見る人から見えない人の名前を出さない。範囲が変わるなどで使えなくなった割り当ては消さないが、本人の設定一覧には出さない。置き換えでは、今いる人は確かめ直さずに残し、断ったときは何も変えない。
 
 **確認方法:**
 ```powershell
@@ -4042,7 +4406,7 @@ $r = Send-Users $LimitedKey PUT "/studio_settings/$g/users" @{ user_ids = @($Hid
 $list = Send-Users $LimitedKey GET "/studio_settings/$g/users"
 "$($r.Status) $((Get-ErrorText $r) -eq $missing) $($list.Json.total_count) $($list.Json.studio_setting_assignments[0].id -eq $ma)"
 
-# 4. project の設定は、そのプロジェクトのメンバーにだけ（いない人とは違う文で断る）
+# 4. project の設定は、その設定を読める人にだけ（読める範囲が members なのでメンバー。いない人とは違う文で断る）
 $r = Send-Users $MemberKey POST "/studio_settings/$projASettingId/users/$NonMemberUserId"
 $memberMissing = Get-ErrorText (Send-Users $MemberKey POST "/studio_settings/$projASettingId/users/999999")
 "$($r.Status) $((Get-ErrorText $r) -ne $memberMissing -and "$($r.Json.errors)" -ne '')"
@@ -4924,6 +5288,513 @@ $x.Status; "$($x.Raw -match '<error>payload must be a string</error>') $([regex]
 
 ---
 
+## 2E. 読める範囲（HTTP テスト）
+
+project スコープの設定の読める範囲を、API の外から確かめる。だれ×読める範囲の種類の「読めるか・書けるか」、一覧の絞り込み（`usable_in_project_id`）、見えないプロジェクトを返さない・消さない、422、`force`、履歴・［復元］・409、割り当て・本人の一覧・版の問い合わせ、XML、global・本人の設定が今のままであること。Redmine 5.x / 6.x / 7.x のそれぞれで流す。プロジェクトの削除で外れることは、Runner の [1-61] で確かめる。
+
+2E は、2E の用意で作る利用者・プロジェクトと admin の API キーだけを使う（ほかの節の変数を使わない）。[2-48] から [2-60] まで、上から順に流す（前の項目で作った設定と、その状態を後の項目で使う）。
+
+**2E の用意（共通の用意の後、2E の前に Runner で 1 回）:**
+共通の用意と同じく、作る物はどれも `sshttp` で始まる名前にしてあり、共通の後片付けでまとめて消える。最後の行の JSON の値を、2E の事前準備の `{RsHome}`・`{RsOwnerKey}` などに入れる。
+
+- プロジェクト：RsHome（設定の範囲。非公開）、RsShare（読める範囲に選ぶ。公開）、RsSecret（admin だけが見える。非公開・メンバーなし）、RsOther（だれもメンバーでない。公開）。どれもモジュールは「チケットトラッキング」だけ
+- 利用者：rs_owner（RsHome のメンバー。ロールはチケットの追加ができる）、rs_sharer（RsShare のメンバー。ロールはチケットの追加ができない）、rs_outsider（どこのメンバーでもない）。どちらのロールも「表示できるユーザー」はすべて
+- [2-51] だけで使う物：RsNoTrk（非公開）と rs_notrk（RsNoTrk のメンバー。ロールはチケットの追加ができるが、追加できるトラッカーが 1 つも無い）
+
+```ruby
+admin = User.find(1)
+User.current = admin
+sfx = SecureRandom.hex(3)
+editor = Role.create!(name: "SSHTTP_RsEditor_#{sfx}", permissions: [:view_issues, :add_issues], users_visibility: 'all')
+reader = Role.create!(name: "SSHTTP_RsReader_#{sfx}", permissions: [:view_issues], users_visibility: 'all')
+notrk_role = Role.create!(name: "SSHTTP_RsNoTrk_#{sfx}", permissions: [:view_issues, :add_issues], users_visibility: 'all',
+                         permissions_all_trackers: { 'add_issues' => '0' }, permissions_tracker_ids: { 'add_issues' => [] })
+mk_user = ->(name) {
+  u = User.new(login: "sshttp_rs#{name}_#{sfx}", firstname: 'SSHTTP', lastname: "rs#{name}", mail: "sshttp_rs#{name}_#{sfx}@example.com")
+  u.password = u.password_confirmation = 'password123'
+  u.save!
+  u
+}
+owner = mk_user.call('owner')
+sharer = mk_user.call('sharer')
+outsider = mk_user.call('outsider')
+notrk = mk_user.call('notrk')
+# チケットのモジュールを明示する（[2-51] の creatable が、DB の「新しいプロジェクトの既定のモジュール」で変わらないように）
+mk_project = ->(name, is_public) {
+  pr = Project.new(name: "SSHTTP_Rs#{name}_#{sfx}", identifier: "sshttp-rs#{name.downcase}-#{sfx}", is_public: is_public)
+  pr.enabled_module_names = ['issue_tracking']
+  pr.save!
+  pr
+}
+home = mk_project.call('Home', false)
+share = mk_project.call('Share', true)
+secret = mk_project.call('Secret', false)
+other = mk_project.call('Other', true)
+notrk_project = mk_project.call('NoTrk', false)
+Member.create!(principal: owner, project: home, roles: [editor])
+Member.create!(principal: sharer, project: share, roles: [reader])
+Member.create!(principal: notrk, project: notrk_project, roles: [notrk_role])
+key = ->(u) { Token.create!(user: u, action: 'api').value }
+puts({ RsHome: home.id, RsShare: share.id, RsSecret: secret.id, RsOther: other.id, RsNoTrk: notrk_project.id,
+       RsSharerId: sharer.id, RsOutsiderId: outsider.id,
+       RsOwnerKey: key.call(owner), RsSharerKey: key.call(sharer), RsOutsiderKey: key.call(outsider), RsNoTrkKey: key.call(notrk) }.to_json)
+```
+
+### 事前準備
+
+```powershell
+$AdminKey = '{ApiKey}'
+$OwnerKey = '{RsOwnerKey}'
+$SharerKey = '{RsSharerKey}'
+$OutsiderKey = '{RsOutsiderKey}'
+$NoTrkKey = '{RsNoTrkKey}'
+$RsHome = {RsHome}
+$RsShare = {RsShare}
+$RsSecret = {RsSecret}
+$RsOther = {RsOther}
+$RsNoTrk = {RsNoTrk}
+$RsSharerId = {RsSharerId}
+$RsOutsiderId = {RsOutsiderId}
+$RT = "sshttp_rs_" + (Get-Random)   # この節で作る設定の schema_type（実行ごとに変える）
+
+# だれかの API キーで送る。$body は文字列ならそのまま、ほかは JSON にする
+function Send-As($key, $method, $path, $body = $null, $ct = 'application/json') {
+    $req = @{ Uri = "{BaseUrl}$path"; Method = $method; Headers = @{ 'X-Redmine-API-Key' = $key }; ContentType = $ct; SkipHttpErrorCheck = $true }
+    if ($null -ne $body) {
+        $text = if ($body -is [string]) { $body } else { $body | ConvertTo-Json -Depth 6 -Compress }
+        $req.Body = [Text.Encoding]::UTF8.GetBytes($text)
+    }
+    $r = Invoke-WebRequest @req
+    $json = $null
+    if ($ct -eq 'application/json' -and $r.Content) { $json = $r.Content | ConvertFrom-Json }
+    [pscustomobject]@{ Status = [int]$r.StatusCode; Json = $json; Raw = [string]$r.Content }
+}
+# 返事の readable_projects の id をカンマでつなぐ
+function Get-RpIds($s) { (@($s.readable_projects) | ForEach-Object { $_.id }) -join ',' }
+function Test-HasKey($obj, $name) { $obj.PSObject.Properties.Name -contains $name }
+# owner が RsHome の project の設定を作る（$ids が $null なら readable_project_ids を送らない）
+function New-RsSetting($label, $readableScope, $ids = $null) {
+    $s = @{ name = "rs_$label"; schema_type = $RT; scope_type = 'project'; scope_id = $RsHome; payload = '{}'; schema_version = 0; readable_scope = $readableScope }
+    if ($null -ne $ids) { $s.readable_project_ids = @($ids) }
+    Send-As $OwnerKey POST '/studio_settings.json?include=readable_projects' @{ studio_setting = $s }
+}
+```
+
+### [2-48] 作成：読める範囲を付けて作る・返事の項目
+
+**確認方法:**
+```powershell
+# 重複をまとめ、範囲のプロジェクト自身（RsHome）は外す
+$c = New-RsSetting 'p' 'projects' @($RsShare, $RsShare, $RsHome)
+$SP = $c.Json.studio_setting.id
+"$($c.Status) $($c.Json.studio_setting.readable_scope) [$(Get-RpIds $c.Json.studio_setting)] $($c.Json.studio_setting.editable)"
+# readable_scope を省くと members。include が無ければ readable_projects を返さない
+$m = Send-As $OwnerKey POST '/studio_settings.json' @{ studio_setting = @{ name = 'rs_m'; schema_type = $RT; scope_type = 'project'; scope_id = $RsHome; payload = '{}'; schema_version = 0 } }
+$SM = $m.Json.studio_setting.id
+"$($m.Status) $($m.Json.studio_setting.readable_scope) $(Test-HasKey $m.Json.studio_setting 'readable_projects')"
+$SA = (New-RsSetting 'a' 'all').Json.studio_setting.id
+$SG = (Send-As $OwnerKey POST '/studio_settings.json' @{ studio_setting = @{ name = 'rs_g'; schema_type = $RT; scope_type = 'global'; payload = '{}'; schema_version = 0 } }).Json.studio_setting.id
+# members の設定に include を付けると、空の配列
+$s = (Send-As $OwnerKey GET "/studio_settings/$SM.json?include=readable_projects").Json.studio_setting
+"[$(Get-RpIds $s)] $(Test-HasKey $s 'readable_projects')"
+```
+
+**期待結果:**
+- `201 projects [{RsShare}] True`
+- `201 members False`
+- `[] True`
+
+### [2-49] 読めるか・書けるか（だれ×読める範囲の種類）
+
+**確認方法:**
+```powershell
+$who = [ordered]@{ admin = $AdminKey; owner = $OwnerKey; sharer = $SharerKey; outsider = $OutsiderKey }
+# 1 件取得：200 なら editable で W（書ける）／R（読むだけ）、ほかは状態コード
+foreach ($row in @(@('members', $SM), @('projects', $SP), @('all', $SA), @('global', $SG))) {
+    $cells = foreach ($k in $who.Keys) {
+        $g = Send-As $who[$k] GET "/studio_settings/$($row[1]).json"
+        $e = if ($g.Status -eq 200) { if ($g.Json.studio_setting.editable) { 'W' } else { 'R' } } else { $g.Status }
+        "$k=$e"
+    }
+    "$($row[0]): $($cells -join ' ')"
+}
+# 一覧：見える設定の名前と W／R
+foreach ($k in $who.Keys) {
+    $l = (Send-As $who[$k] GET "/studio_settings.json?schema_type=$RT").Json.studio_settings
+    "${k}: " + ((@($l) | ForEach-Object { "$($_.name)/$(if ($_.editable) { 'W' } else { 'R' })" }) -join ',')
+}
+# 範囲のプロジェクト（非公開の RsHome）が見えない人には、scope_id が null で返る（scope_type はそのまま）
+function Format-ScopeId($v) { if ($null -eq $v) { 'null' } else { $v } }
+foreach ($k in $who.Keys) {
+    $s = (Send-As $who[$k] GET "/studio_settings/$SA.json").Json.studio_setting
+    "${k}: $($s.scope_type) $(Format-ScopeId $s.scope_id)"
+}
+$l = (Send-As $OutsiderKey GET "/studio_settings.json?schema_type=$RT").Json.studio_settings
+"list: " + ((@($l) | Where-Object { $_.id -eq $SA } | ForEach-Object { Format-ScopeId $_.scope_id }) -join ',')
+$h = (Send-As $OutsiderKey GET "/studio_settings/$SA/histories.json").Json.studio_setting_histories
+"histories: " + ((@($h) | ForEach-Object { Format-ScopeId $_.scope_id }) -join ',')
+# scope_id で絞り込んでも、見えないプロジェクトの番号では project の設定は出ない（null にした番号を探れない）
+foreach ($k in $who.Keys) {
+    $l = (Send-As $who[$k] GET "/studio_settings.json?schema_type=$RT&scope_type=project&scope_id=$RsHome").Json.studio_settings
+    "filter ${k}: " + ((@($l) | ForEach-Object { $_.name } | Sort-Object) -join ',')
+}
+# 一覧でも include=readable_projects で、選んだプロジェクトが付く
+$l = (Send-As $SharerKey GET "/studio_settings.json?schema_type=$RT&include=readable_projects").Json.studio_settings
+"list include: " + ((@($l) | Where-Object { $_.id -eq $SP } | ForEach-Object { Get-RpIds $_ }) -join ',')
+```
+
+**期待結果:**
+- `members: admin=W owner=W sharer=403 outsider=403`
+- `projects: admin=W owner=W sharer=R outsider=403`
+- `all: admin=W owner=W sharer=R outsider=R`
+- `global: admin=W owner=W sharer=W outsider=W`（global は今のまま）
+- `admin: rs_p/W,rs_m/W,rs_a/W,rs_g/W`
+- `owner: rs_p/W,rs_m/W,rs_a/W,rs_g/W`
+- `sharer: rs_p/R,rs_a/R,rs_g/W`
+- `outsider: rs_a/R,rs_g/W`
+- `admin: project {RsHome}`
+- `owner: project {RsHome}`
+- `sharer: project null`
+- `outsider: project null`
+- `list: null`
+- `histories: null`
+- `filter admin: rs_a,rs_m,rs_p`
+- `filter owner: rs_a,rs_m,rs_p`
+- `filter sharer: `（RsHome が見えないので、読める rs_p・rs_a も出ない）
+- `filter outsider: `
+- `list include: {RsShare}`
+
+### [2-50] 読むだけの人の書き込み → 403（読むことはできる）
+
+**確認方法:**
+```powershell
+# sharer は $SP を読めるが、範囲のプロジェクト（RsHome）のメンバーではない
+$ops = [ordered]@{
+    'PUT'           = { Send-As $SharerKey PUT "/studio_settings/$SP.json" @{ studio_setting = @{ name = 'x' } } }
+    'DELETE'        = { Send-As $SharerKey DELETE "/studio_settings/$SP.json" }
+    'DELETE_force'  = { Send-As $SharerKey DELETE "/studio_settings/$SP.json?force=1" }
+    'restore'       = { Send-As $SharerKey POST "/studio_settings/$SP/restore.json" @{ version = 1 } }
+    'history_DEL'   = { Send-As $SharerKey DELETE "/studio_settings/$SP/histories/1.json" }
+    'users_PUT'     = { Send-As $SharerKey PUT "/studio_settings/$SP/users.json" @{ user_ids = @() } }
+    'users_POST'    = { Send-As $SharerKey POST "/studio_settings/$SP/users/$RsSharerId.json" }
+    'users_DELETE'  = { Send-As $SharerKey DELETE "/studio_settings/$SP/users/$RsSharerId.json" }
+    'histories_GET' = { Send-As $SharerKey GET "/studio_settings/$SP/histories.json" }
+    'users_GET'     = { Send-As $SharerKey GET "/studio_settings/$SP/users.json" }
+}
+($ops.Keys | ForEach-Object { "$_=$((& $ops[$_]).Status)" }) -join ' '
+# 作成も、範囲のプロジェクトのメンバーでなければ 403
+(Send-As $SharerKey POST '/studio_settings.json' @{ studio_setting = @{ name = 'x'; schema_type = $RT; scope_type = 'project'; scope_id = $RsHome; payload = '{}'; schema_version = 0 } }).Status
+# 何も変わっていない
+$s = (Send-As $AdminKey GET "/studio_settings/$SP.json").Json.studio_setting
+"$($s.name) v$($s.version) $($null -eq $s.deleted_on)"
+```
+
+**期待結果:**
+- `PUT=403 DELETE=403 DELETE_force=403 restore=403 history_DEL=403 users_PUT=403 users_POST=403 users_DELETE=403 histories_GET=200 users_GET=200`
+- `403`
+- `rs_p v1 True`
+
+### [2-51] 一覧の絞り込み usable_in_project_id
+
+**確認方法:**
+```powershell
+function Get-Usable($key, $projectId) {
+    $r = Send-As $key GET "/studio_settings.json?schema_type=$RT&usable_in_project_id=$projectId"
+    "$($r.Status) [$((@($r.Json.studio_settings) | ForEach-Object { $_.name }) -join ',')] total=$($r.Json.total_count) creatable=$($r.Json.creatable)"
+}
+Get-Usable $OwnerKey $RsHome
+Get-Usable $SharerKey $RsShare
+Get-Usable $OutsiderKey $RsOther
+Get-Usable $OutsiderKey $RsSecret
+Get-Usable $OutsiderKey 999999
+Get-Usable $AdminKey $RsSecret
+# チケットの追加はできるが、追加できるトラッカーが無い人は false（新しいチケットの項目 API とそろえる）
+Get-Usable $NoTrkKey $RsNoTrk
+# 整数でなければ 422。空の値は絞り込みなし（creatable も返さない）
+$bad = Send-As $AdminKey GET "/studio_settings.json?usable_in_project_id=abc"
+"$($bad.Status) $($bad.Json.errors -join ' | ')"
+$none = Send-As $AdminKey GET "/studio_settings.json?schema_type=$RT&usable_in_project_id="
+"$($none.Json.total_count) $(Test-HasKey $none.Json 'creatable')"
+# nometa では、total_count などと同じく creatable も出ない
+$nm = Send-As $OwnerKey GET "/studio_settings.json?schema_type=$RT&usable_in_project_id=$RsHome&nometa=1"
+"$($nm.Status) $(Test-HasKey $nm.Json 'creatable') $(Test-HasKey $nm.Json 'total_count')"
+```
+
+**期待結果:**
+- `200 [rs_p,rs_m,rs_a,rs_g] total=4 creatable=True`（範囲が RsHome・`projects`・`all`・global）
+- `200 [rs_p,rs_a,rs_g] total=3 creatable=False`（rs_sharer のロールはチケットを追加できない）
+- `200 [rs_a,rs_g] total=2 creatable=…`（`creatable` は DB の「非メンバー」ロールの権限で変わるので見ない）
+- `200 [] total=0 creatable=False`（見えないプロジェクトは 0 件。global も返さない）
+- `200 [] total=0 creatable=False`（無いプロジェクトも同じ）
+- `200 [rs_a,rs_g] total=2 creatable=True`（admin には RsSecret が見える）
+- `200 [rs_a,rs_g] total=2 creatable=False`（rs_notrk は追加できるトラッカーが無い）
+- `422 usable_in_project_id must be an integer`
+- `4 False`
+- `200 False False`
+
+### [2-52] 見えないプロジェクトを返さない・消さない・送ったものはすべて確かめる
+
+**確認方法:**
+```powershell
+# admin が、rs_owner から見えない RsSecret を足す
+$a = Send-As $AdminKey PUT "/studio_settings/$SP.json?include=readable_projects" @{ studio_setting = @{ readable_project_ids = @($RsShare, $RsSecret) } }
+"$($a.Status) [$(Get-RpIds $a.Json.studio_setting)]"
+# rs_owner には RsSecret が出ない
+"[$(Get-RpIds (Send-As $OwnerKey GET "/studio_settings/$SP.json?include=readable_projects").Json.studio_setting)]"
+# rs_owner が一覧を空にして保存しても、RsSecret は残る
+$o = Send-As $OwnerKey PUT "/studio_settings/$SP.json?include=readable_projects" @{ studio_setting = @{ readable_project_ids = @() } }
+"$($o.Status) [$(Get-RpIds $o.Json.studio_setting)]"
+"[$(Get-RpIds (Send-As $AdminKey GET "/studio_settings/$SP.json?include=readable_projects").Json.studio_setting)]"
+# 省けば変えない
+$n = Send-As $OwnerKey PUT "/studio_settings/$SP.json" @{ studio_setting = @{ name = 'rs_p2' } }
+"$($n.Status) [$(Get-RpIds (Send-As $AdminKey GET "/studio_settings/$SP.json?include=readable_projects").Json.studio_setting)]"
+# 見えるプロジェクトは足せる。更新の返事にも editable が入る
+$r = Send-As $OwnerKey PUT "/studio_settings/$SP.json?include=readable_projects" @{ studio_setting = @{ readable_project_ids = @($RsShare) } }
+"$($r.Status) [$(Get-RpIds $r.Json.studio_setting)] $($r.Json.studio_setting.editable)"
+# 今の一覧にある、rs_owner から見えない RsSecret を送っても 422（一覧にあるかを探れないように）。一覧も版も変わらない
+$before = (Send-As $AdminKey GET "/studio_settings/$SP.json").Json.studio_setting.version
+$y = Send-As $OwnerKey PUT "/studio_settings/$SP.json" @{ studio_setting = @{ readable_project_ids = @($RsShare, $RsSecret) } }
+$s = (Send-As $AdminKey GET "/studio_settings/$SP.json?include=readable_projects").Json.studio_setting
+"$($y.Status)/$(@($y.Json.errors).Count) [$(Get-RpIds $s)] $($s.version -eq $before)"
+# 見えない・無いプロジェクトを新しく足すと 422（同じメッセージ）。何も変わらない
+$SX = (New-RsSetting 'x' 'projects' @($RsShare)).Json.studio_setting.id
+$x1 = Send-As $OwnerKey PUT "/studio_settings/$SX.json" @{ studio_setting = @{ readable_project_ids = @($RsShare, $RsSecret) } }
+$x2 = Send-As $OwnerKey PUT "/studio_settings/$SX.json" @{ studio_setting = @{ readable_project_ids = @($RsShare, 999999) } }
+"$($x1.Status)/$(@($x1.Json.errors).Count) $($x2.Status)/$(@($x2.Json.errors).Count) $(($x1.Json.errors[0] -replace '[\d, ]+$', '') -eq ($x2.Json.errors[0] -replace '[\d, ]+$', ''))"
+$s = (Send-As $AdminKey GET "/studio_settings/$SX.json?include=readable_projects").Json.studio_setting
+"v$($s.version) [$(Get-RpIds $s)]"
+```
+
+**期待結果:**
+- `200 [{RsShare},{RsSecret}]`
+- `[{RsShare}]`
+- `200 []`
+- `[{RsSecret}]`
+- `200 [{RsSecret}]`
+- `200 [{RsShare}] True`（rs_owner への返事。admin から見ると RsShare・RsSecret）
+- `422/1 [{RsShare},{RsSecret}] True`
+- `422/1 422/1 True`
+- `v1 [{RsShare}]`
+
+### [2-53] 読める範囲の書き込みの 422
+
+モデルの検証のメッセージ（`Readable …`）は利用者の言語で返るので、422 と件数だけを見る（文言は Runner の [1-58]・[1-59]）。コントローラーのメッセージは文言まで見る。
+
+**確認方法:**
+```powershell
+$p = @{ name = 'n'; schema_type = "${RT}_bad"; scope_type = 'project'; scope_id = $RsHome; payload = '{}'; schema_version = 0 }
+function Merge-Attrs($extra) { $h = $p.Clone(); foreach ($k in $extra.Keys) { $h[$k] = $extra[$k] }; @{ studio_setting = $h } }
+$cases = [ordered]@{
+    bogus       = @{ readable_scope = 'everyone' }
+    upper       = @{ readable_scope = 'ALL' }
+    null        = @{ readable_scope = $null }
+    global_all  = @{ scope_type = 'global'; scope_id = $null; readable_scope = 'all' }
+    ids_all     = @{ readable_scope = 'all'; readable_project_ids = @($RsShare) }
+    ids_members = @{ readable_project_ids = @() }
+    ids_101     = @{ readable_scope = 'projects'; readable_project_ids = @(1..101 | ForEach-Object { 900000 + $_ }) }
+}
+($cases.Keys | ForEach-Object { $r = Send-As $AdminKey POST '/studio_settings.json' (Merge-Attrs $cases[$_]); "$_=$($r.Status)/$(@($r.Json.errors).Count)" }) -join ' '
+# 形の誤り（コントローラーのメッセージ）
+(Send-As $AdminKey POST '/studio_settings.json' (Merge-Attrs @{ readable_scope = 5 })).Json.errors -join ' | '
+(Send-As $AdminKey POST '/studio_settings.json' (Merge-Attrs @{ readable_scope = 'projects'; readable_project_ids = 5 })).Json.errors -join ' | '
+(Send-As $AdminKey POST '/studio_settings.json' (Merge-Attrs @{ readable_scope = 'projects'; readable_project_ids = @{ a = 1 } })).Json.errors -join ' | '
+@((Send-As $AdminKey GET "/studio_settings.json?schema_type=${RT}_bad").Json.studio_settings).Count
+# カンマ区切りの文字列も受ける。重複は、まとめた後で数える（同じ ID 101 個は 1 個）
+$ok1 = Send-As $AdminKey POST '/studio_settings.json?include=readable_projects' @{ studio_setting = $p + @{ readable_scope = 'projects'; readable_project_ids = "$RsShare,$RsShare" } }
+$ok2 = Send-As $AdminKey POST '/studio_settings.json?include=readable_projects' @{ studio_setting = $p + @{ readable_scope = 'projects'; readable_project_ids = @(@($RsShare) * 101) } }
+"$($ok1.Status) [$(Get-RpIds $ok1.Json.studio_setting)] $($ok2.Status) [$(Get-RpIds $ok2.Json.studio_setting)]"
+```
+
+**期待結果:**
+- `bogus=422/1 upper=422/1 null=422/1 global_all=422/1 ids_all=422/1 ids_members=422/1 ids_101=422/1`
+- `readable_scope must be a string`
+- `readable_project_ids must be an array of integers`
+- `readable_project_ids must be an array of integers`
+- `0`（どれも作られていない）
+- `201 [{RsShare}] 201 [{RsShare}]`（この 2 件は `${RT}_bad` の名前で残る。共通の後片付けで消える）
+
+### [2-54] projects 以外にすると一覧が空・範囲の付け替えで外れる
+
+**確認方法:**
+```powershell
+# $SP は今 RsShare・RsSecret（[2-52]）。rs_owner が all にすると、見えない RsSecret も含めて空になる
+$u = Send-As $OwnerKey PUT "/studio_settings/$SP.json?include=readable_projects" @{ studio_setting = @{ readable_scope = 'all' } }
+"$($u.Status) $($u.Json.studio_setting.readable_scope) [$(Get-RpIds $u.Json.studio_setting)]"
+# projects に戻しても、前の一覧は戻らない
+$u = Send-As $OwnerKey PUT "/studio_settings/$SP.json" @{ studio_setting = @{ readable_scope = 'projects' } }
+"$($u.Status) [$(Get-RpIds (Send-As $AdminKey GET "/studio_settings/$SP.json?include=readable_projects").Json.studio_setting)]"
+# admin が範囲を RsShare へ付け替えると、RsShare は一覧から外れる
+$SY = (New-RsSetting 'y' 'projects' @($RsShare, $RsOther)).Json.studio_setting.id
+$u = Send-As $AdminKey PUT "/studio_settings/$SY.json?include=readable_projects" @{ studio_setting = @{ scope_id = $RsShare } }
+"$($u.Status) [$(Get-RpIds $u.Json.studio_setting)]"
+```
+
+**期待結果:**
+- `200 all []`
+- `200 []`
+- `200 [{RsOther}]`
+
+### [2-55] force は project の範囲では admin だけ・論理削除した設定の履歴は消せない
+
+**確認方法:**
+```powershell
+$SZ = (New-RsSetting 'z' 'members').Json.studio_setting.id
+(Send-As $OwnerKey PUT "/studio_settings/$SZ.json" @{ studio_setting = @{ name = 'rs_z2' } }).Status
+(Send-As $OwnerKey DELETE "/studio_settings/$SZ.json?force=1").Status    # メンバーの物理削除
+(Send-As $OwnerKey DELETE "/studio_settings/$SZ.json").Status            # 論理削除はできる
+$h = Send-As $OwnerKey DELETE "/studio_settings/$SZ/histories/1.json"
+"$($h.Status) $($h.Json.errors -join ' | ')"
+@((Send-As $OwnerKey GET "/studio_settings/$SZ/histories.json").Json.studio_setting_histories).Count
+# global の force は今までどおり（書ける人ならだれでも）
+$G2 = (Send-As $OwnerKey POST '/studio_settings.json' @{ studio_setting = @{ name = 'rs_g2'; schema_type = $RT; scope_type = 'global'; payload = '{}'; schema_version = 0 } }).Json.studio_setting.id
+(Send-As $OutsiderKey DELETE "/studio_settings/$G2.json?force=1").Status
+(Send-As $AdminKey DELETE "/studio_settings/$SZ.json?force=1").Status
+(Send-As $AdminKey GET "/studio_settings/$SZ.json").Status
+```
+
+**期待結果:**
+- `200`
+- `403`
+- `204`
+- `422 Cannot delete a version of a deleted setting`
+- `3`（作成・更新・削除。消えていない）
+- `204`
+- `204`（admin は物理削除できる）
+- `404`
+
+### [2-56] 履歴に写る・［復元］で戻らない・409 にも入る
+
+**確認方法:**
+```powershell
+$SH = (New-RsSetting 'h' 'members').Json.studio_setting.id                                                         # 履歴 1
+(Send-As $OwnerKey PUT "/studio_settings/$SH.json" @{ studio_setting = @{ readable_scope = 'projects'; readable_project_ids = @($RsShare); payload = '{"v":2}' } }).Status   # 履歴 2
+$r = Send-As $OwnerKey PUT "/studio_settings/$SH.json" @{ studio_setting = @{ readable_scope = 'all'; payload = '{"v":3}' } }                                              # 履歴 3
+"$($r.Status) v$($r.Json.studio_setting.version)"
+# 読める範囲の人（rs_sharer）も履歴を読める。各版の時点の読める範囲が写り、editable は入らない
+$hs = (Send-As $SharerKey GET "/studio_settings/$SH/histories.json?include=readable_projects").Json.studio_setting_histories
+(@($hs) | ForEach-Object { "$($_.version):$($_.readable_scope)[$(Get-RpIds $_)]$(Test-HasKey $_ 'editable')" }) -join ' '
+$h2 = (Send-As $SharerKey GET "/studio_settings/$SH/histories/2.json?include=readable_projects").Json.studio_setting_history
+"$($h2.readable_scope) [$(Get-RpIds $h2)]"
+$h1 = (Send-As $SharerKey GET "/studio_settings/$SH/histories/1.json").Json.studio_setting_history
+"$($h1.readable_scope) $(Test-HasKey $h1 'readable_projects')"
+# 版 2 に復元しても、読める範囲は all のまま（中身だけ戻る）
+$rs = Send-As $OwnerKey POST "/studio_settings/$SH/restore.json?include=readable_projects" @{ version = 2 }
+"$($rs.Status) $($rs.Json.studio_setting.readable_scope) [$(Get-RpIds $rs.Json.studio_setting)] $($rs.Json.studio_setting.editable) $($rs.Json.studio_setting.payload)"
+$h4 = (Send-As $OwnerKey GET "/studio_settings/$SH/histories/4.json").Json.studio_setting_history
+"$($h4.change_type) $($h4.readable_scope)"
+# 古い版で更新 → 409。本文にも readable_scope・editable・readable_projects が入る
+$c = Send-As $OwnerKey PUT "/studio_settings/$SH.json?include=readable_projects" @{ studio_setting = @{ name = 'x'; expected_version = 1 } }
+"$($c.Status) $($c.Json.studio_setting.readable_scope) $($c.Json.studio_setting.editable) $(Test-HasKey $c.Json.studio_setting 'readable_projects')"
+```
+
+**期待結果:**
+- `200`
+- `200 v3`
+- `3:all[]False 2:projects[{RsShare}]False 1:members[]False`
+- `projects [{RsShare}]`
+- `members False`
+- `200 all [] True {"v":2}`
+- `restore all`
+- `409 all True True`
+
+### [2-57] 割り当て・本人の一覧・版の問い合わせも読める範囲で広がる
+
+**確認方法:**
+```powershell
+# $SX は projects（RsShare）、$SM は members、$SA は all
+$a1 = Send-As $OwnerKey POST "/studio_settings/$SX/users/$RsSharerId.json"
+$a2 = Send-As $OwnerKey POST "/studio_settings/$SM/users/$RsSharerId.json"
+$a3 = Send-As $OwnerKey POST "/studio_settings/$SA/users/$RsOutsiderId.json"
+"$($a1.Status) $($a2.Status) $($a3.Status)"
+# rs_sharer の本人の一覧に $SX が出る
+$mine = (Send-As $SharerKey GET "/users/$RsSharerId/studio_settings.json").Json.studio_setting_assignments
+(@($mine) | ForEach-Object { $_.setting_id }) -contains $SX
+# 版の問い合わせ：読めるもの（$SX・$SA）だけが返る
+$v = Send-As $SharerKey POST '/studio_settings/versions.json' @{ ids = @($SX, $SM, $SA) }
+((@($v.Json.studio_setting_versions.team) | ForEach-Object { $_.id } | Sort-Object) -join ',') -eq ((@($SX, $SA) | Sort-Object) -join ',')
+# 読める範囲から外すと、割り当ては残るが、本人の一覧・版の問い合わせに出ない
+(Send-As $OwnerKey PUT "/studio_settings/$SX.json" @{ studio_setting = @{ readable_scope = 'members' } }).Status
+$mine = (Send-As $SharerKey GET "/users/$RsSharerId/studio_settings.json").Json.studio_setting_assignments
+(@($mine) | ForEach-Object { $_.setting_id }) -contains $SX
+@((Send-As $SharerKey POST '/studio_settings/versions.json' @{ ids = @($SX) }).Json.studio_setting_versions.team).Count
+(@((Send-As $AdminKey GET "/studio_settings/$SX/users.json").Json.studio_setting_assignments) | ForEach-Object { $_.user.id }) -contains $RsSharerId
+```
+
+**期待結果:**
+- `201 422 201`（members の設定には、読めない rs_sharer を割り当てられない。all の設定には rs_outsider も割り当てられる）
+- `True`
+- `True`
+- `200`
+- `False`
+- `0`
+- `True`（割り当ては残る）
+
+### [2-58] XML
+
+**確認方法:**
+```powershell
+$xml = "<studio_setting><name>rs_xml</name><schema_type>$RT</schema_type><scope_type>project</scope_type><scope_id>$RsHome</scope_id><payload>{}</payload><schema_version>0</schema_version><readable_scope>projects</readable_scope><readable_project_ids type=`"array`"><id>$RsShare</id></readable_project_ids></studio_setting>"
+$x = Send-As $OwnerKey POST '/studio_settings.xml?include=readable_projects' $xml 'application/xml'
+"$($x.Status) $($x.Raw -match '<readable_scope>projects</readable_scope>') $($x.Raw -match "<readable_projects type=`"array`"><project id=`"$RsShare`"") $($x.Raw -match '<editable>true</editable>')"
+$XId = ([xml]$x.Raw).studio_setting.id
+# include が無ければ readable_projects の要素を出さない
+$x2 = Send-As $OwnerKey GET "/studio_settings/$XId.xml" $null 'application/xml'
+"$($x2.Raw -match '<readable_projects') $($x2.Raw -match '<readable_scope>projects</readable_scope>')"
+# type="array" が無いと 422
+$bad = ($xml -replace ' type="array"', '') -replace 'rs_xml', 'rs_xml2'
+$b = Send-As $OwnerKey POST '/studio_settings.xml' $bad 'application/xml'
+"$($b.Status) $($b.Raw -match '<error>readable_project_ids must be an array of integers</error>')"
+# 一覧の creatable は、配列の要素の属性
+$l = Send-As $OwnerKey GET "/studio_settings.xml?schema_type=$RT&usable_in_project_id=$RsHome" $null 'application/xml'
+"$($l.Status) $($l.Raw -match '<studio_settings [^>]*creatable="true"')"
+```
+
+**期待結果:**
+- `201 True True True`
+- `False True`
+- `422 True`
+- `200 True`
+
+### [2-59] global・本人の設定は今のまま
+
+**確認方法:**
+```powershell
+# global は readable_scope が members で、だれでも読めて書ける
+$g = (Send-As $OutsiderKey GET "/studio_settings/$SG.json").Json.studio_setting
+"$($g.readable_scope) $($g.editable)"
+# 本人の設定：readable_scope は members。members 以外は 422
+$me = Send-As $SharerKey POST '/studio_settings.json' @{ studio_setting = @{ name = 'rs_me'; schema_type = "${RT}_me"; scope_type = 'user'; payload = '{}'; schema_version = 0 } }
+"$($me.Status) $($me.Json.studio_setting.readable_scope) $($me.Json.studio_setting.editable)"
+$me2 = Send-As $SharerKey POST '/studio_settings.json' @{ studio_setting = @{ name = 'rs_me2'; schema_type = "${RT}_me2"; scope_type = 'user'; payload = '{}'; schema_version = 0; readable_scope = 'all' } }
+"$($me2.Status)/$(@($me2.Json.errors).Count)"
+# 持ち主を見られる rs_owner は読めるが書けない
+(Send-As $OwnerKey GET "/studio_settings/$($me.Json.studio_setting.id).json").Json.studio_setting.editable
+(Send-As $SharerKey DELETE "/studio_settings/$($me.Json.studio_setting.id).json").Status
+```
+
+**期待結果:**
+- `members True`
+- `201 members True`
+- `422/1`
+- `False`
+- `204`
+
+### [2-60] 後片付け
+
+**確認方法:**
+```powershell
+$ids = @((Send-As $AdminKey GET "/studio_settings.json?schema_type=$RT&include_deleted=1&limit=100").Json.studio_settings | ForEach-Object { $_.id })
+"cleanup: " + (@($ids | ForEach-Object { (Send-As $AdminKey DELETE "/studio_settings/$_.json?force=1").Status }) -join ',')
+@((Send-As $AdminKey GET "/studio_settings.json?schema_type=$RT&include_deleted=1").Json.studio_settings).Count
+```
+
+**期待結果:**
+- `cleanup: ` のあとに `204` が並ぶ（`rs_p2`〔[2-52] で `rs_p` から名前を変えた〕・`rs_m`・`rs_a`・`rs_g`・`rs_x`・`rs_y`・`rs_h`・`rs_xml`。割り当ても一緒に消える）
+- `0`
+- 利用者・プロジェクト・ロールと `${RT}_bad` の 2 件は、共通の後片付け（`sshttp` で始まる名前）で消える
+
+---
+
 ## 3. ブラウザテスト
 
 なし（API のみの機能のため）
@@ -4940,6 +5811,7 @@ Claude が TEST_SPEC.md の仕様に基づいて以下の順序でテストを�
    - バッチ 2: [1-13]～[1-29] 履歴機能（17件）
    - バッチ 3: [1-30]～[1-35] 可視性（Runner）・属性名の翻訳
    - バッチ 4: [1-36]～[1-54] 本人の設定と版、削除の後片付け、入力の検証、割り当ての相手・重複（Runner）
+   - バッチ 5: [1-55]～[1-61] 読める範囲（Runner）。[1-56]～[1-61] は、それぞれの頭に 1D の「1D の用意」を置く（各試験の最後の後片付けで、用意したものが消えるため）。[1-62]（マイグレーションの down／up）は、そのあとに手順どおり分けて流し、コンテナを再起動する
    - どの試験も要るデータをその場で作って消すので、順番は問わない（1 つずつでも流せる）
 3. フェーズ 2: HTTP テスト実行（「2. HTTP テスト」の実行方法のとおり、用意 → 全ブロックを上から順に 1 つの PowerShell で → 後片付け）
    - [2-1]～[2-7]: 基本機能
@@ -4947,6 +5819,7 @@ Claude が TEST_SPEC.md の仕様に基づいて以下の順序でテストを�
    - [2-14]～[2-23b]: 可視性（HTTP）。用意で作った利用者・プロジェクト・設定を使う
    - [2-24]～[2-40]: 本人の設定と版（HTTP）。2B の変数（`$projASettingId` を含む）をそのまま使うので、2B の続きで流す（2C の事前準備は、2B の変数が空なら止まる）
    - [2-41]～[2-47]: 送った値の形と長さ（HTTP）。admin の API キーと用意の `{ProjectId}` だけで、単独で流せる
+   - [2-48]～[2-60]: 読める範囲（HTTP）。「2E の用意」を Runner で流し、出た値を 2E の事前準備に入れてから、上から順に流す（ほかの節の変数は使わない）
 
 ### Runner テスト実行時の注意事項
 
@@ -4958,7 +5831,7 @@ Claude が TEST_SPEC.md の仕様に基づいて以下の順序でテストを�
 ### HTTP テスト実行時の注意事項
 
 - 用意を流し、全ブロックを上から順に 1 つの PowerShell で流し、後片付けを流す（順序依存：作成 → 取得 → 更新 → 削除）
-- テストデータは後片付けでまとめて消す（`sshttp` で始まる名前）。2C は [2-40]、2D は [2-47] でも作った分を消す
+- テストデータは後片付けでまとめて消す（`sshttp` で始まる名前）。2C は [2-40]、2D は [2-47]、2E は [2-60] でも作った分を消す
 - 割り当てる相手の利用者は、admin（id=1）と用意で作った利用者を使う（DB にもともといる利用者に頼らない）
 - PowerShell での型チェック: JSON の数値は `Int64` として解釈されるため、`-is [int]` は False になる。数値チェックには `-gt 0` や `-is [int64]` を使用する
 

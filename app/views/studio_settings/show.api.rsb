@@ -3,17 +3,27 @@ api.studio_setting do
   api.name @studio_setting.name
   api.schema_type @studio_setting.schema_type
   api.scope_type @studio_setting.scope_type
-  api.scope_id @studio_setting.scope_id
+  api_scope_id(api, @studio_setting.scope_type, @studio_setting.scope_id)
+  api.readable_scope @studio_setting.readable_scope
   api.schema_version @studio_setting.schema_version
   api.version @studio_setting.version
   api.payload @studio_setting.payload
   api.created_on @studio_setting.created_on
   api.updated_on @studio_setting.updated_on
   api.deleted_on @studio_setting.deleted_on
+  api.editable @studio_setting.editable?(User.current)
 
   api_user_ref(api, :created_by, @studio_setting.created_by)
   api_user_ref(api, :updated_by, @studio_setting.updated_by)
   api_user_ref(api, :deleted_by, @studio_setting.deleted_by)
+
+  if @include_options && @include_options[:include_readable_projects]
+    api.array :readable_projects do
+      @studio_setting.visible_readable_project_refs(User.current).each do |project|
+        api.project(:id => project.id, :name => project.name)
+      end
+    end
+  end
 
   if @include_options && @include_options[:include_assignments]
     api.array :assignments do

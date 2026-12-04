@@ -24,6 +24,7 @@ This plugin provides features for [Redmine Studio](https://www.redmine-power.com
   - **Activity Info API** - Retrieves activity history
   - **Cache Bundle API** - Completes the Redmine Studio cache update in a single request
   - **Issues Bulk Write API** - Creates/updates multiple issues in a single request
+  - **New Issue Fields API** - Returns the required/read-only fields of new issues per tracker and status
   - **Issues With Extras API** - Returns issue reads with extra fields used by Redmine Studio
   - **Time Entry Summaries API** - Summarizes time entries per user x spent date x project so that changed groups can be detected
   - **Server Logs API** - Returns the list of Redmine log files and a byte range of a file (system administrators only)
@@ -244,6 +245,7 @@ APIs used internally by Redmine Studio. See the linked documents for details.
 | Activity Info API | Retrieves activity history | [docs/activity_info_api-en.md](docs/activity_info_api-en.md) |
 | Cache Bundle API | Retrieves a cache bundle | [docs/cache_bundle_api-en.md](docs/cache_bundle_api-en.md) |
 | Issues Bulk Write API | Creates/updates multiple issues in a single request | [docs/issues_bulk_write_api-en.md](docs/issues_bulk_write_api-en.md) |
+| New Issue Fields API | Returns, for new issues, whether each tracker can be used, the initial statuses, required/read-only fields per status, and the fields to show | [docs/new_issue_fields_api-en.md](docs/new_issue_fields_api-en.md) |
 | Issues With Extras API | Returns issue reads with extra fields used by Redmine Studio | [docs/issues_with_extras_api-en.md](docs/issues_with_extras_api-en.md) |
 | Time Entry Summaries API | Summarizes time entries per user x spent date x project | [docs/time_entry_summaries_api-en.md](docs/time_entry_summaries_api-en.md) |
 | Server Logs API | Returns the list of log files and a byte range of a file (system administrators only) | [docs/server_logs_api-en.md](docs/server_logs_api-en.md) |
