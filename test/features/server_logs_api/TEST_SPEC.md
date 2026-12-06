@@ -94,7 +94,7 @@ function Get-Api([string]$Path, [string]$Key = '{ApiKey}', [switch]$Gzip) {
   $bytes = $res.Content.ReadAsByteArrayAsync().Result
   $enc = @($res.Content.Headers.ContentEncoding)
   if ($enc -contains 'gzip') {
-    $in = [IO.Compression.GZipStream]::new([IO.MemoryStream]::new($bytes), 'Decompress'); $out = [IO.MemoryStream]::new(); $in.CopyTo($out); $plain = $out.ToArray()
+    $in = [IO.Compression.GZipStream]::new([IO.MemoryStream]::new($bytes), [IO.Compression.CompressionMode]::Decompress); $out = [IO.MemoryStream]::new(); $in.CopyTo($out); $plain = $out.ToArray()
   } else { $plain = $bytes }
   [pscustomobject]@{ Status = [int]$res.StatusCode; Headers = $res.Headers; ContentHeaders = $res.Content.Headers; Raw = $bytes; Body = $plain
                      Text = [Text.Encoding]::UTF8.GetString($plain) }
