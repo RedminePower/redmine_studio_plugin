@@ -21,21 +21,26 @@ module RedmineStudioPlugin
       # ページ削除は履歴ごと消えて戻せないため含めない）。
       PROVISIONED_SCOPES = %i[edit_wiki_pages].freeze
 
-      # 変更系はアプリが実際に呼ぶ操作だけに限定する（チケットの作成・更新・注記・親チケットの設定、
-      # 時間記録の登録・更新・削除）。
+      # 変更系はアプリが実際に呼ぶ操作だけに限定する（チケットの作成・更新・注記・親チケットの設定・
+      # 関連〔先行・後続・関連する〕の追加と削除、時間記録の登録・更新・削除、版の期日の変更）。
       # 「自分のものだけ」ロール向けに own 版も含める。含めないと本人が持つ own 権限が
       # スコープとの AND で削られ、ブラウザでは編集できるのにアプリからは編集できなくなる。
       # manage_subtasks が無いと parent_issue_id が safe_attributes で黙って無視され、
       # 親チケットを指定した作成・更新が親なしで通ってしまう。
+      # manage_issue_relations が無いと、関連の追加・削除が 403 になる。
+      # manage_versions は版の期日の変更（ロードマップ）に要る。権限はこれ以上細かく分けられないため、
+      # 版の作成・削除（チケットの無い版だけ）も一緒に許すことになる。
       WRITE_SCOPES = %i[
         add_issues
         edit_issues
         edit_own_issues
         manage_subtasks
+        manage_issue_relations
         add_issue_notes
         log_time
         edit_time_entries
         edit_own_time_entries
+        manage_versions
       ].freeze
 
       # admin スコープは絶対に含めない（含めるとトークンが管理者として振る舞い得る）。

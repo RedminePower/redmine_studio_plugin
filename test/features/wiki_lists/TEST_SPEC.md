@@ -44,11 +44,13 @@ docker exec -u redmine -w /usr/src/redmine {Container} bundle exec rails runner 
 
 ### フェーズ 1: Runner テスト
 
-バッチ 1: [1-1] 〜 [1-8] を1つのスクリプトにまとめて実行
+バッチ 1: [1-1] 〜 [1-9] を1つのスクリプトにまとめて実行
+
+[1-8]・[1-9] は、使うプロジェクトを試験の中で作り、最後に消す（プロジェクトが 1 件も無い Redmine でも流せる）。
 
 ### フェーズ 2: HTTP テスト
 
-各マクロのオプション動作を確認する。コンテナの再起動は要らない（Runner テストは DB を書き換えない）。
+各マクロのオプション動作を確認する。コンテナの再起動は要らない（Runner テストは Puma とは別の処理で動くので、[1-8] の差し替えは Puma に及ばない。作ったものは、その試験の中で消す）。
 
 [2-W-*]〜[4-R-*] のデータは、2 章の頭の用意でその場で作る（後片付けで消す）。[5-V-1] は、試験用のプロジェクト・利用者・ロール・カスタムフィールドを作って最後に消す（ほかの HTTP テストのデータには触らない）。
 
@@ -209,42 +211,47 @@ puts "[1-7] PASS"
 ```ruby
 require 'stringio'
 User.current = User.find(1)
-project = Project.first
-controller = WikiController.new
-controller.request = ActionDispatch::TestRequest.create
-controller.instance_variable_set(:@project, project)
-view = controller.view_context
-boom = Module.new do
-  def new(*args)
-    Thread.current[:wl_spec_boom] ? raise('wl_spec_boom') : super
-  end
+sfx = SecureRandom.hex(3)
+project = Project.create!(name: "WL_Spec_E_#{sfx}", identifier: "wl-spec-e-#{sfx}", is_public: false)
+begin
+  controller = WikiController.new
+  controller.request = ActionDispatch::TestRequest.create
+  controller.instance_variable_set(:@project, project)
+  view = controller.view_context
+  boom = Module.new do
+    def new(*args)
+      Thread.current[:wl_spec_boom] ? raise('wl_spec_boom') : super
+    end
 
-  def project_by_name(*args)
-    Thread.current[:wl_spec_boom] ? raise('wl_spec_boom') : super
-  end
+    def project_by_name(*args)
+      Thread.current[:wl_spec_boom] ? raise('wl_spec_boom') : super
+    end
 
-  def project_by_identifier_or_name(*args)
-    Thread.current[:wl_spec_boom] ? raise('wl_spec_boom') : super
+    def project_by_identifier_or_name(*args)
+      Thread.current[:wl_spec_boom] ? raise('wl_spec_boom') : super
+    end
   end
-end
-RedmineStudioPlugin::WikiLists::RefIssues::Parser.singleton_class.prepend(boom)
-RedmineStudioPlugin::WikiLists::VisibleLookup.singleton_class.prepend(boom)
-{'ref_issues' => '{{ref_issues(-p)}}', 'wiki_list' => '{{wiki_list(-p=x)}}', 'issue_name_link' => '{{issue_name_link(x:y)}}'}.each do |name, text|
-  log = StringIO.new
-  original_logger = Rails.logger
-  Rails.logger = Logger.new(log)
-  Thread.current[:wl_spec_boom] = true
-  begin
-    html = view.textilizable(text, project: project)
-  ensure
-    Thread.current[:wl_spec_boom] = nil
-    Rails.logger = original_logger
+  RedmineStudioPlugin::WikiLists::RefIssues::Parser.singleton_class.prepend(boom)
+  RedmineStudioPlugin::WikiLists::VisibleLookup.singleton_class.prepend(boom)
+  {'ref_issues' => '{{ref_issues(-p)}}', 'wiki_list' => '{{wiki_list(-p=x)}}', 'issue_name_link' => '{{issue_name_link(x:y)}}'}.each do |name, text|
+    log = StringIO.new
+    original_logger = Rails.logger
+    Rails.logger = Logger.new(log)
+    Thread.current[:wl_spec_boom] = true
+    begin
+      html = view.textilizable(text, project: project)
+    ensure
+      Thread.current[:wl_spec_boom] = nil
+      Rails.logger = original_logger
+    end
+    raise "FAIL #{name}: #{html}" unless html.include?('flash error') && html.include?('wl_spec_boom')
+    raise "FAIL #{name}: #{html}" if html =~ /parameter error|usage:|\.rb:\d+/
+    raise "FAIL #{name} log: #{log.string}" unless log.string.include?("#{name} macro: RuntimeError: wl_spec_boom") && log.string =~ /\.rb:\d+/
   end
-  raise "FAIL #{name}: #{html}" unless html.include?('flash error') && html.include?('wl_spec_boom')
-  raise "FAIL #{name}: #{html}" if html =~ /parameter error|usage:|\.rb:\d+/
-  raise "FAIL #{name} log: #{log.string}" unless log.string.include?("#{name} macro: RuntimeError: wl_spec_boom") && log.string =~ /\.rb:\d+/
+  puts "[1-8] PASS"
+ensure
+  project.destroy
 end
-puts "[1-8] PASS"
 ```
 
 **期待結果:** 3 つのマクロで、エラー文（wl_spec_boom）だけが出て、ログにエラーとファイルの場所が残る
@@ -257,21 +264,22 @@ ref_issues は本体 SortHelper や `issues/list` を使うため、画面のセ
 ```ruby
 require 'action_mailer'
 User.current = User.find(1)
-proj = Project.first
-tracker = proj.trackers.first || Tracker.first
+sfx = SecureRandom.hex(3)
+tracker = Tracker.first
+proj = Project.create!(name: "WL_Spec_M_#{sfx}", identifier: "wl-spec-m-#{sfx}", is_public: false, tracker_ids: [tracker.id])
 tok = "WLMAILSPEC#{rand(1_000_000)}"
-tgt = Issue.create!(project: proj, tracker: tracker, author: User.current,
-                    subject: "#{tok} target", status: IssueStatus.first, priority: IssuePriority.first)
-region = lambda do |issue, macro|
-  j = Journal.new(journalized: issue, user: User.current, notes: "BR #{macro} ER")
-  j.id = 2_000_000_019
-  j.created_on = Time.now
-  m = Mailer.issue_edit(User.current, j)
-  body = m.html_part ? m.html_part.body.to_s : m.body.to_s
-  i = body.index('BR '); k = body.index(' ER')
-  body[(i + 3)...k]
-end
 begin
+  tgt = Issue.create!(project: proj, tracker: tracker, author: User.current,
+                      subject: "#{tok} target", status: IssueStatus.first, priority: IssuePriority.first)
+  region = lambda do |issue, macro|
+    j = Journal.new(journalized: issue, user: User.current, notes: "BR #{macro} ER")
+    j.id = 2_000_000_019
+    j.created_on = Time.now
+    m = Mailer.issue_edit(User.current, j)
+    body = m.html_part ? m.html_part.body.to_s : m.body.to_s
+    i = body.index('BR '); k = body.index(' ER')
+    body[(i + 3)...k]
+  end
   # 一覧：エラー枠でなく、表＋対象チケットへのリンクが出る（session で落ちない）
   list = region.call(tgt, "{{ref_issues(-s=#{tok})}}")
   raise "FAIL error box: #{list[0, 200]}" if list.include?('flash error') || list.include?('undefined method')
@@ -286,7 +294,7 @@ begin
   raise "FAIL err leaked undefined: #{err[0, 160]}" if err.include?('undefined method')
   puts "[1-9] PASS"
 ensure
-  tgt.destroy
+  proj.destroy # 作ったチケットも一緒に消える
 end
 ```
 

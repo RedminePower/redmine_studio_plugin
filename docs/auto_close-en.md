@@ -21,7 +21,7 @@ Available actions:
 **When all child issues are closed:**
 - Break down a parent issue into multiple subtasks and automatically close the parent when all are completed
 - Automatically close a release issue when all related feature additions and bug fixes are completed
-- Integrate with [Redmine Studio](https://www.redmine-power.com/) review feature to automatically close the review issue when all review requests and issues are resolved
+- Integrate with [Redmine Studio](https://www.redmine-power.com/en/) review feature to automatically close the review issue when all review requests and issues are resolved
 
 **When due date has passed:**
 - Clean up neglected issues - Automatically close overdue issues to keep the issue list clean

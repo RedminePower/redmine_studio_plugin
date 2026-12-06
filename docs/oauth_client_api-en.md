@@ -107,7 +107,7 @@ every time Redmine starts.
 | Category | Content |
 |----------|---------|
 | Read | Read permissions granted broadly (destructive operations excluded). manage_categories is included because Redmine has no read-only permission for listing issue categories |
-| Write | Only the operations the app actually uses (create/update issues and notes; set parent issues; create/update/delete time entries) |
+| Write | Only the operations the app actually uses (create/update issues and notes; set parent issues; add/remove issue relations; create/update/delete time entries; change version due dates). The manage versions permission also allows creating and deleting versions (only versions with no issues), because Redmine does not split it further |
 | Provisioned | Permissions that future app features are expected to use (wiki editing). Secured in advance because plugin updates reach users more slowly than app updates. Limited to recoverable operations; wiki page deletion (which removes the history as well) is not included |
 | Admin | Admin permission is never included |
 

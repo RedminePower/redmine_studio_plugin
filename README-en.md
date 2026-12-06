@@ -1,8 +1,10 @@
 # redmine_studio_plugin
 
+**日本語:** [日本語の説明はこちら](README.md)
+
 ## Overview
 
-This plugin provides features for [Redmine Studio](https://www.redmine-power.com/) (Windows client application provided by Redmine Power).
+This plugin provides features for [Redmine Studio](https://www.redmine-power.com/en/) (Windows client application provided by Redmine Power).
 
 ## Features
 
