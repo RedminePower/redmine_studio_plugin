@@ -1,5 +1,7 @@
 # redmine_studio_plugin
 
+**English:** [Read this in English](README-en.md)
+
 ## 概要
 
 [Redmine Studio](https://www.redmine-power.com/)（Redmine Power が提供する Windows クライアントアプリ）で必要な機能を提供するプラグインです。
