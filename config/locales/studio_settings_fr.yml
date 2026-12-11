@@ -1,0 +1,58 @@
+fr:
+  activerecord:
+    errors:
+      models:
+        studio_setting:
+          attributes:
+            scope_id:
+              user_not_found: "doit être un utilisateur existant"
+              project_not_found: "doit être un projet existant"
+            readable_scope:
+              only_for_project: "doit être members, sauf pour un paramètre de projet"
+            readable_project_ids:
+              only_for_projects: "ne peuvent être indiqués que si la portée de lecture est projects"
+              too_many:
+                one: "ne peuvent pas contenir plus d'un projet"
+                other: "ne peuvent pas contenir plus de %{count} projets"
+              project_not_found: "contiennent des projets qui n'existent pas : %{ids}"
+        studio_setting_assignment:
+          attributes:
+            user_id:
+              user_not_found: "n'existe pas : %{id}"
+              not_project_member: "ne peut pas lire ce paramètre : %{id}"
+    attributes:
+      studio_setting:
+        name: "Nom"
+        schema_type: "Type de schéma"
+        scope_type: "Type de portée"
+        scope_id: "Portée"
+        readable_scope: "Portée de lecture"
+        readable_project_ids: "Projets autorisés en lecture"
+        payload: "Contenu du paramètre"
+        schema_version: "Version du schéma"
+        created_on: "Créé le"
+        created_by_id: "Créé par"
+        updated_on: "Mis à jour le"
+        updated_by_id: "Mis à jour par"
+        deleted_on: "Supprimé le"
+        deleted_by_id: "Supprimé par"
+      studio_setting_assignment:
+        setting_id: "Paramètre"
+        user_id: "Utilisateur"
+        assigned_on: "Attribué le"
+        assigned_by_id: "Attribué par"
+      studio_setting_history:
+        studio_setting_id: "Paramètre"
+        name: "Nom"
+        schema_type: "Type de schéma"
+        scope_type: "Type de portée"
+        scope_id: "Portée"
+        payload: "Contenu du paramètre"
+        schema_version: "Version du schéma"
+        version: "Version"
+        change_type: "Type de modification"
+        restored_from_version: "Restauré depuis la version"
+        comment: "Commentaire"
+        is_current: "Actuel"
+        changed_on: "Modifié le"
+        changed_by_id: "Modifié par"

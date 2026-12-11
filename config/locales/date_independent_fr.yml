@@ -1,0 +1,20 @@
+fr:
+  di_label_date_independent: "Début/échéance indépendants"
+  di_label_date_independent_new: "Nouvelle règle"
+  di_label_date_independent_plural: "Début/échéance indépendants"
+  di_field_title: "Titre"
+  di_field_is_enabled: "Activé"
+  di_field_target_project: "Projets"
+  di_field_calculate_status: "Statuts exclus"
+  di_text_title_info: "Saisissez un nom facile à reconnaître."
+  di_text_project_info: "Sélectionnez les projets concernés."
+  di_text_calculate_status_info: "Sélectionnez les statuts pour lesquels les dates de la tâche parente restent calculées à partir des sous-tâches."
+  activerecord:
+    attributes:
+      date_independent:
+        title: "Titre"
+        is_enabled: "Activé"
+        project_ids: "Projets"
+        calculate_status_ids: "Statuts exclus"
+        project_pattern: "Motif de projet"
+        calculate_status_pattern: "Motif des statuts exclus"

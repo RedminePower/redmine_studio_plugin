@@ -149,7 +149,7 @@ puts di.is_enabled == true
 バリデーションエラーメッセージの属性名は `DateIndependent.human_attribute_name` で解決される
 （フォームラベルは `:label => l(:di_field_*)` 明示のため対象外）。
 モデルは `ActiveRecord::Base` 直接継承のため Redmine の `field_*` 探索（Redmine 6.x では `ApplicationRecord` にある）を通らず、
-Rails 標準の `activerecord.attributes.date_independent.*` キーで翻訳する（locale: `date_independent_ja.yml` / `date_independent_en.yml`）。
+Rails 標準の `activerecord.attributes.date_independent.*` キーで翻訳する（locale: `date_independent_ja.yml` / `date_independent_en.yml` / `date_independent_fr.yml` / `date_independent_de.yml`）。
 本テストはロケールを明示して翻訳値を確認する（意図が翻訳確認のため、ロケール固定は正当）。
 
 **確認方法:**

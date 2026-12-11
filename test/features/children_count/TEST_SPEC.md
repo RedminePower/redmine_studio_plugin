@@ -15,7 +15,7 @@
 | IssueQuery パッチ | `RedmineStudioPlugin::ChildrenCount::IssueQueryPatch` |
 | QueriesHelper パッチ | `RedmineStudioPlugin::ChildrenCount::QueriesHelperPatch` |
 | 専用テーブル/モデル | **なし**（オンザフライ集計、`Issue.parent_id` を直接 GROUP BY） |
-| ロケールファイル | `config/locales/children_count_ja.yml`, `config/locales/children_count_en.yml` |
+| ロケールファイル | `config/locales/children_count_ja.yml`, `config/locales/children_count_en.yml`, `config/locales/children_count_fr.yml`, `config/locales/children_count_de.yml` |
 
 ## 仕様
 

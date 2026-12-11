@@ -16,7 +16,7 @@
 | QueriesHelper パッチ | `RedmineStudioPlugin::ReplyCount::QueriesHelperPatch` |
 | モデル | `IssueReplyCount` |
 | テーブル | `issue_reply_counts` |
-| ロケールファイル | `config/locales/reply_count_ja.yml`, `config/locales/reply_count_en.yml` |
+| ロケールファイル | `config/locales/reply_count_ja.yml`, `config/locales/reply_count_en.yml`, `config/locales/reply_count_fr.yml`, `config/locales/reply_count_de.yml` |
 
 ---
 

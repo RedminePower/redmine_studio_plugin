@@ -1,0 +1,2 @@
+fr:
+  ref_issues_display_limit_reached: "* Demandes affichées : %{limit} sur %{total}. Utilisez -n=NOMBRE pour changer la limite."

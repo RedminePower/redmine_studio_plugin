@@ -1,0 +1,4 @@
+fr:
+  error_email_not_found: "Impossible d'obtenir l'adresse e-mail de cet utilisateur."
+  error_email_hidden: "Cet utilisateur ne rend pas son adresse e-mail publique ; impossible d'ouvrir une conversation Teams."
+  error_communication_failed: "Impossible d'obtenir l'adresse e-mail de l'utilisateur, car la communication avec le serveur a échoué."
