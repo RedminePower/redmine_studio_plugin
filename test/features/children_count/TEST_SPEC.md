@@ -15,7 +15,7 @@
 | IssueQuery パッチ | `RedmineStudioPlugin::ChildrenCount::IssueQueryPatch` |
 | QueriesHelper パッチ | `RedmineStudioPlugin::ChildrenCount::QueriesHelperPatch` |
 | 専用テーブル/モデル | **なし**（オンザフライ集計、`Issue.parent_id` を直接 GROUP BY） |
-| ロケールファイル | `config/locales/children_count_ja.yml`, `config/locales/children_count_en.yml` |
+| ロケールファイル | `config/locales/children_count_ja.yml`, `config/locales/children_count_en.yml`, `config/locales/children_count_fr.yml`, `config/locales/children_count_de.yml` |
 
 ## 仕様
 
@@ -101,7 +101,7 @@ puts "label_children_count_others: #{I18n.t(:label_children_count_others, count:
 ```
 
 **期待結果:**
-- `field_children_count: Children Count`
+- `field_children_count: Subtask count`
 - `label_children_count_others: 3 more`
 
 ### [1-7] 子チケットがない場合のカウントは 0
@@ -1031,7 +1031,7 @@ Write-Host "header: $($lines[0])"
 Write-Host "first_data_row: $($lines[1])"
 
 # 1 行目に "children_count" 相当のヘッダーがあること
-$hasHeader = $lines[0] -match '子チケット数|Children Count'
+$hasHeader = $lines[0] -match '子チケット数|Subtask count'
 Write-Host "has_header: $hasHeader"
 
 # 2 行目以降の最後のカラム（children_count）が数値のみ（HTML タグなし）
@@ -1043,7 +1043,7 @@ Write-Host "last_field_is_numeric: $isNumeric"
 ```
 
 **期待結果:**
-- `has_header: True`（CSV ヘッダーに「子チケット数」または「Children Count」が含まれる）
+- `has_header: True`（CSV ヘッダーに「子チケット数」または「Subtask count」が含まれる）
 - `last_field: '2'`、`last_field_is_numeric: True`（先頭データ行の children_count 列が純粋な数値）
 
 ---

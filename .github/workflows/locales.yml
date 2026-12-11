@@ -1,0 +1,27 @@
+# 画面の文言の言語ファイルが、対応する言語でそろっているかを検査する（CONTRIBUTING.md「画面の文言」）。
+# 検査の中身は .github/scripts/locale_check.rb の先頭を参照。
+#
+# 手元での確認（Docker）:
+#   docker run --rm -v "$PWD:/src" -w /src ruby:2.5 ruby .github/scripts/locale_check.rb
+name: Locales
+
+on:
+  push:
+    branches: [master, 'v*_dev']
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Self-test
+        run: docker run --rm -v "$PWD:/src" -w /src ruby:2.5 ruby .github/scripts/locale_check.rb --self-test
+
+      - name: Check
+        run: docker run --rm -v "$PWD:/src" -w /src ruby:2.5 ruby .github/scripts/locale_check.rb

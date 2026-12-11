@@ -1302,7 +1302,7 @@ end
 
 バリデーションエラーメッセージ（`render_validation_errors` → `full_messages`）の属性名は `human_attribute_name` で解決される。
 モデルは `ActiveRecord::Base` 直接継承のため Redmine の `field_*` 探索（Redmine 6.x では `ApplicationRecord` にある）を通らず、
-Rails 標準の `activerecord.attributes.<モデル>.*` キーで翻訳する（locale: `studio_settings_ja.yml` / `studio_settings_en.yml`）。
+Rails 標準の `activerecord.attributes.<モデル>.*` キーで翻訳する（locale: `studio_settings_ja.yml` / `studio_settings_en.yml` / `studio_settings_fr.yml` / `studio_settings_de.yml`）。
 本テストはロケールを明示して翻訳値を確認する（意図が翻訳確認のため、ロケール固定は正当）。
 
 **確認方法:**

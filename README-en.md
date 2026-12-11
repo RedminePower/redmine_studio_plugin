@@ -145,7 +145,7 @@ For details, see [docs/teams_button-en.md](docs/teams_button-en.md).
 A feature that automatically closes issues (status change, assignee change, comment addition) based on conditions.
 
 - Automatically closes parent issues when all child issues are closed
-- Periodically closes expired issues (executed via cron daily at 3:00)
+- Periodically closes overdue issues (executed via cron daily at 3:00)
 - Flexible condition settings including project, tracker, status, and custom fields
 
 For details, see [docs/auto_close-en.md](docs/auto_close-en.md).
@@ -154,7 +154,7 @@ For details, see [docs/auto_close-en.md](docs/auto_close-en.md).
 
 A feature that makes parent issue start dates and due dates independent from child issues.
 
-Redmine's "Derived from child issues" setting applies system-wide, so you cannot change the behavior per project.
+Redmine's "Calculated from subtasks" setting applies system-wide, so you cannot change the behavior per project.
 With this feature, you can control synchronization based on specific projects and statuses.
 
 - Make parent issue dates independent for specific projects
@@ -182,14 +182,14 @@ This feature converts the subtask list into an accordion format with collapse/ex
 <img src="docs/images/subtask_list_accordion_01.png" width="600">
 
 - Collapse/expand each level of the subtask list
-- Adds "Expand All" and "Collapse All" links at the top of the subtask list
-- Context menu options: "Expand this tree", "Collapse this tree", "Expand next level all"
+- Adds "Expand all" and "Collapse all" links at the top of the subtask list
+- Context menu options: "Expand this tree", "Collapse this tree", "Expand all at the same level"
 
 For details, see [docs/subtask_list_accordion-en.md](docs/subtask_list_accordion-en.md).
 
 ## Journals List
 
-Adds a "Comment History" display option to the issue list. When enabled, a table of comments is displayed below each issue row, allowing you to see at a glance who made what comments.
+Adds a "Notes history" display option to the issue list. When enabled, a table of comments is displayed below each issue row, allowing you to see at a glance who made what comments.
 
 - Available in both the issue list and the `ref_issues` macro
 - Shows status and assignee at each comment's point in time
@@ -200,7 +200,7 @@ For details, see [docs/journals_list-en.md](docs/journals_list-en.md).
 
 ## Reply Count
 
-Displays the number of times an issue's assignee has been changed as "Reply Count". A high reply count may indicate misalignment in requirements or a large number of review comments, serving as a useful metric for analysis.
+Displays the number of times an issue's assignee has been changed as "Reply count". A high reply count may indicate misalignment in requirements or a large number of review comments, serving as a useful metric for analysis.
 
 - Sortable by reply count
 - Hover over the reply count to see the assignee change history in a tooltip

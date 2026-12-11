@@ -8,12 +8,12 @@ In Redmine's "Administration" > "Settings" > "Issue tracking", there is an optio
 
 | Setting | Behavior |
 |---------|----------|
-| Derived from child issues | Parent issue dates are automatically calculated from child issue dates |
-| Independent | Parent issue dates can be set independently of child issues |
+| Calculated from subtasks | Parent issue dates are automatically calculated from child issue dates |
+| Independent of subtasks | Parent issue dates can be set independently of child issues |
 
-When "Derived from child issues" is selected, the earliest start date among child issues becomes the parent's start date, and the latest due date becomes the parent's due date. **This setting applies system-wide, so it cannot be changed per project** - which is a limitation.
+When "Calculated from subtasks" is selected, the earliest start date among child issues becomes the parent's start date, and the latest due date becomes the parent's due date. **This setting applies system-wide, so it cannot be changed per project** - which is a limitation.
 
-This feature resolves this limitation. You can maintain "Derived from child issues" system-wide while making specific projects independent. Additionally, even in independent projects, you can maintain date derivation for issues with certain statuses (e.g., Closed), allowing for fine-grained control.
+This feature resolves this limitation. You can maintain "Calculated from subtasks" system-wide while making specific projects independent. Additionally, even in independent projects, you can maintain date derivation for issues with certain statuses (e.g., Closed), allowing for fine-grained control.
 
 ### Use Cases
 
@@ -32,7 +32,7 @@ This feature resolves this limitation. You can maintain "Derived from child issu
 
 ## Administration Screen
 
-You can create, edit, and delete rules from "Start/Due Date Independence" in the administration menu.
+You can create, edit, and delete rules from "Independent parent dates" in the administration menu.
 
 ## Configuration Options
 
@@ -42,7 +42,7 @@ You can create, edit, and delete rules from "Start/Due Date Independence" in the
 |------|-------------|
 | Title | Set an easy-to-understand name for administration (required) |
 | Enabled | Toggle the rule on/off |
-| Target projects | Select projects to make independent (required, multiple selection allowed) |
+| Projects | Select projects to make independent (required, multiple selection allowed) |
 | Excluded statuses | Specify statuses that should maintain date derivation instead of being independent (multiple selection allowed). If not specified, there are no status-based exceptions |
 
 ### Behavior Details
@@ -50,13 +50,13 @@ You can create, edit, and delete rules from "Start/Due Date Independence" in the
 The behavior logic of this feature is as follows:
 
 ```
-1. If the system setting is not "Derived from child issues"
+1. If the system setting is not "Calculated from subtasks"
    → This feature does not operate (follows system setting)
 
-2. If the issue's project is not included in "Target projects"
+2. If the issue's project is not included in "Projects"
    → Dates are derived normally
 
-3. If the issue's project is included in "Target projects"
+3. If the issue's project is included in "Projects"
    3-1. "Excluded statuses" is not set
         → Dates are independent (not derived)
    3-2. The issue's status is included in "Excluded statuses"
@@ -73,7 +73,7 @@ The behavior logic of this feature is as follows:
 |------|---------|
 | Title | Management Project Independent |
 | Enabled | Checked |
-| Target projects | Management Project |
+| Projects | Management Project |
 | Excluded statuses | (empty) |
 
 → Parent issues in the Management Project can have their own dates regardless of child issue dates.
@@ -84,12 +84,12 @@ The behavior logic of this feature is as follows:
 |------|---------|
 | Title | Development Project (derive when closed) |
 | Enabled | Checked |
-| Target projects | Development Project |
+| Projects | Development Project |
 | Excluded statuses | Closed, Rejected |
 
 → Parent issues in the Development Project are normally independent, but when the status becomes "Closed" or "Rejected", dates are derived from child issues.
 
 ## Notes
 
-- This feature only operates when the system setting "Parent issue dates" is set to "Derived from child issues"
+- This feature only operates when "Start date / Due date" under "Parent tasks attributes" in the system settings is set to "Calculated from subtasks"
 - When a rule is disabled, the affected projects will follow the system setting and derive dates accordingly

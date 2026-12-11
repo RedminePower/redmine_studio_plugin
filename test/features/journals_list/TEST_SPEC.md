@@ -15,7 +15,7 @@
 | IssueQuery パッチ | `RedmineStudioPlugin::JournalsList::IssueQueryPatch` |
 | QueriesHelper パッチ | `RedmineStudioPlugin::JournalsList::QueriesHelperPatch` |
 | コントローラー | `JournalsListController` |
-| ロケールファイル | `config/locales/journals_list_ja.yml`, `config/locales/journals_list_en.yml` |
+| ロケールファイル | `config/locales/journals_list_ja.yml`, `config/locales/journals_list_en.yml`, `config/locales/journals_list_fr.yml`, `config/locales/journals_list_de.yml` |
 
 ### AJAX エンドポイント
 
@@ -101,7 +101,9 @@ puts "block: #{q.block_columns.map { |c| c.name.to_s }.join(', ')}"
 ```ruby
 files = [
   'config/locales/journals_list_ja.yml',
-  'config/locales/journals_list_en.yml'
+  'config/locales/journals_list_en.yml',
+  'config/locales/journals_list_fr.yml',
+  'config/locales/journals_list_de.yml'
 ]
 files.each do |f|
   path = Rails.root.join('plugins', 'redmine_studio_plugin', f)

@@ -1,0 +1,14 @@
+# frozen_string_literal: true
+
+fr:
+  label_status_background: "Fond des demandes selon le statut"
+  status_background_label_enabled: "Changer la couleur de fond"
+  status_background_label_enabled_hint: "Sur la page de la demande, le fond du bloc contenant la description et les autres champs prend la couleur du statut."
+  status_background_label_color: "Couleur de fond"
+  status_background_label_default_hint: "Désactivé par défaut. Une fois activé, si aucune couleur n'est choisie, seuls les statuts fermés sont affichés en gris clair."
+  status_background_color_none: "(Ne pas changer)"
+  status_background_color_gray: "Gris clair"
+  status_background_color_blue: "Bleu clair"
+  status_background_color_green: "Vert clair"
+  status_background_color_red: "Rouge clair"
+  status_background_color_custom: "Couleur personnalisée"

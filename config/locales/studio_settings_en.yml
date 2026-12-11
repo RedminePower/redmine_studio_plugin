@@ -11,7 +11,9 @@ en:
               only_for_project: "must be members unless the setting is a project setting"
             readable_project_ids:
               only_for_projects: "can be given only when the readable scope is projects"
-              too_many: "can have at most %{count} projects"
+              too_many:
+                one: "can have at most 1 project"
+                other: "can have at most %{count} projects"
               project_not_found: "contains projects that do not exist: %{ids}"
         studio_setting_assignment:
           attributes:
@@ -51,6 +53,6 @@ en:
         change_type: "Change type"
         restored_from_version: "Restored from version"
         comment: "Comment"
-        is_current: "Current flag"
+        is_current: "Current"
         changed_on: "Changed on"
         changed_by_id: "Changed by"

@@ -1,0 +1,20 @@
+de:
+  di_label_date_independent: "Beginn/Abgabedatum unabhängig"
+  di_label_date_independent_new: "Neue Regel"
+  di_label_date_independent_plural: "Beginn/Abgabedatum unabhängig"
+  di_field_title: "Titel"
+  di_field_is_enabled: "Aktiviert"
+  di_field_target_project: "Projekte"
+  di_field_calculate_status: "Ausgenommene Status"
+  di_text_title_info: "Geben Sie einen leicht erkennbaren Namen ein."
+  di_text_project_info: "Wählen Sie die Projekte aus, für die dies gilt."
+  di_text_calculate_status_info: "Wählen Sie die Status aus, bei denen Beginn und Abgabedatum des übergeordneten Tickets weiterhin von den untergeordneten Tickets abgeleitet werden."
+  activerecord:
+    attributes:
+      date_independent:
+        title: "Titel"
+        is_enabled: "Aktiviert"
+        project_ids: "Projekte"
+        calculate_status_ids: "Ausgenommene Status"
+        project_pattern: "Projektmuster"
+        calculate_status_pattern: "Muster für ausgenommene Status"

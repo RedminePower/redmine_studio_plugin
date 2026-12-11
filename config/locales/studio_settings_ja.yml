@@ -11,7 +11,9 @@ ja:
               only_for_project: "を members 以外にできるのはプロジェクトの設定だけです"
             readable_project_ids:
               only_for_projects: "は読める範囲が projects のときだけ指定できます"
-              too_many: "は %{count} 個までです"
+              too_many:
+                one: "は 1 個までです"
+                other: "は %{count} 個までです"
               project_not_found: "に存在しないプロジェクトがあります: %{ids}"
         studio_setting_assignment:
           attributes:
