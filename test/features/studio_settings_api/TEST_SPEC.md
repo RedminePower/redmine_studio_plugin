@@ -2628,9 +2628,11 @@ end
 **期待結果:**
 - `true` が 4 回
 
-### [1-62] 読める範囲のマイグレーションを戻して、また進める（down／up）
+### [1-62] 読める範囲と版のマイグレーションを戻して、また進める（down／up）
 
-「1D の用意」は要らない。表の形を変えるので、バッチ 5 の最後に、ほかの試験と分けて流す。読める範囲の列と表が消えて戻ること、前からある設定がそのまま残り `members` に戻ることを確かめる。依頼番号の表（011）も一緒に戻って作り直される（中身は消える）。
+「1D の用意」は要らない。表の形を変えるので、バッチ 5 の最後に、ほかの試験と分けて流す。読める範囲の列と表（010）、版と持ち主の列（009）が消えて戻ること、前からある設定と履歴がそのまま残り `members` に戻ることを確かめる。依頼番号の表（011）も一緒に戻って作り直される（中身は消える）。
+
+SQLite の Redmine では必ず流す。SQLite は列を消すときに表を作り直すので、履歴の外部キー（消したら一緒に消す）の扱いを誤ると、戻したときに履歴がすべて消える（MySQL・PostgreSQL では起きない）。
 
 **確認方法:**
 
@@ -2642,9 +2644,9 @@ end
    puts s.id
    ```
    出た番号を、下の `MIG_ID` に入れる。
-2. 010 の前（009）まで戻す（bash）:
+2. 009 の前（008）まで戻す（bash）:
    ```bash
-   docker exec -u redmine -w /usr/src/redmine {Container} bundle exec rake redmine:plugins:migrate NAME=redmine_studio_plugin VERSION=9
+   docker exec -u redmine -w /usr/src/redmine {Container} bundle exec rake redmine:plugins:migrate NAME=redmine_studio_plugin VERSION=8
    ```
 3. 戻した後の形を確かめる（Runner）:
    ```ruby
@@ -2653,7 +2655,11 @@ end
    puts !conn.table_exists?(:studio_setting_readable_projects)
    puts !conn.column_exists?(:studio_setting_histories, :readable_scope) && !conn.column_exists?(:studio_setting_histories, :readable_project_ids)
    puts !conn.table_exists?(:bulk_write_requests)
+   puts !conn.column_exists?(:studio_settings, :version) && !conn.column_exists?(:studio_settings, :owner_id)
    puts conn.select_value("SELECT COUNT(*) FROM studio_settings WHERE id = #{MIG_ID}").to_i == 1
+   # 履歴が消えずに残り、外部キー（消したら一緒に消す）も付いたまま
+   puts conn.select_value("SELECT COUNT(*) FROM studio_setting_histories WHERE studio_setting_id = #{MIG_ID}").to_i == 1
+   puts conn.foreign_keys(:studio_setting_histories).any? { |fk| fk.to_table == 'studio_settings' && fk.column == 'studio_setting_id' && fk.on_delete == :cascade }
    ```
 4. 最後まで進める（bash）:
    ```bash
@@ -2664,18 +2670,21 @@ end
    conn = ActiveRecord::Base.connection
    puts conn.column_exists?(:studio_settings, :readable_scope) && conn.table_exists?(:studio_setting_readable_projects)
    puts conn.table_exists?(:bulk_write_requests)
+   puts conn.column_exists?(:studio_settings, :version) && conn.column_exists?(:studio_settings, :owner_id)
    s = StudioSetting.find(MIG_ID)
    puts s.readable_scope == 'members' && s.readable_projects.empty?
    # 前からある履歴は、読める範囲が空（members と読む）
    h = s.histories.find_by(version: 1)
-   puts h.readable_scope.nil? && h.readable_scope_value == 'members'
-   s.destroy
+   puts !h.nil? && h.readable_scope.nil? && h.readable_scope_value == 'members'
+   # 設定を消すと履歴も一緒に消える（外部キーが元のとおり働く。モデルの dependent: :destroy を通さないよう、SQL で消す）
+   conn.execute("DELETE FROM studio_settings WHERE id = #{MIG_ID}")
+   puts conn.select_value("SELECT COUNT(*) FROM studio_setting_histories WHERE studio_setting_id = #{MIG_ID}").to_i == 0
    ```
 6. コンテナを再起動する（Puma が覚えている表の形を読み直させる。HTTP テストの前に要る）
 
 **期待結果:**
-- 3. で `true` が 5 回
-- 5. で `true` が 4 回
+- 3. で `true` が 8 回
+- 5. で `true` が 6 回
 - 2.・4. のマイグレーションがエラーなく終わる
 
 ---

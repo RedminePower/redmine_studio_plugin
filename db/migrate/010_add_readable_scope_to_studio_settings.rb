@@ -25,6 +25,11 @@ class AddReadableScopeToStudioSettings < ActiveRecord::Migration[6.1]
     remove_column :studio_setting_histories, :readable_project_ids
     remove_column :studio_setting_histories, :readable_scope
     drop_table :studio_setting_readable_projects
+    # SQLite は列を消すときに表を作り直す。履歴の外部キー（消したら一緒に消す）が付いたままだと、
+    # 作り直しで履歴がすべて消えるので、外してから消し、付け直す
+    remove_foreign_key :studio_setting_histories, :studio_settings, column: :studio_setting_id
     remove_column :studio_settings, :readable_scope
+    add_foreign_key :studio_setting_histories, :studio_settings,
+                    column: :studio_setting_id, on_delete: :cascade
   end
 end
