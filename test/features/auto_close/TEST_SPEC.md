@@ -209,7 +209,7 @@ ja_ok = I18n.with_locale(:ja) do
   ja_expected.all? { |attr, label| AutoClose.human_attribute_name(attr) == label }
 end
 en_ok = I18n.with_locale(:en) do
-  AutoClose.human_attribute_name(:trigger_type) == 'Type' &&
+  AutoClose.human_attribute_name(:trigger_type) == 'Trigger type' &&
     AutoClose.human_attribute_name(:project_ids) == 'Projects'
 end
 puts ja_ok

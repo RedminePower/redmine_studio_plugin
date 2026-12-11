@@ -212,7 +212,7 @@ In every case, the exception and its context (user_id, from, to, activity type a
 ```json
 {
   "errors": [
-    "Redmine could not build the activities. Please try again later, and if the problem persists, contact your Redmine administrator (the cause is recorded in the Redmine log).",
+    "Redmine could not build the activities. Try again later. If the problem continues, contact your Redmine administrator (the cause is recorded in the Redmine log).",
     "NoMethodError (activity_infos_controller.rb:212)"
   ]
 }

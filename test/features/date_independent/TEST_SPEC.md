@@ -164,8 +164,8 @@ ja_ok = I18n.with_locale(:ja) do
   ja_expected.all? { |attr, label| DateIndependent.human_attribute_name(attr) == label }
 end
 en_ok = I18n.with_locale(:en) do
-  DateIndependent.human_attribute_name(:project_ids) == 'Target Projects' &&
-    DateIndependent.human_attribute_name(:calculate_status_ids) == 'Not applied status'
+  DateIndependent.human_attribute_name(:project_ids) == 'Projects' &&
+    DateIndependent.human_attribute_name(:calculate_status_ids) == 'Excluded statuses'
 end
 puts ja_ok
 puts en_ok

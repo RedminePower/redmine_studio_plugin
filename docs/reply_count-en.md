@@ -1,10 +1,10 @@
 # Reply Count
 
-Adds a "Reply Count" column to the issue list.
+Adds a "Reply count" column to the issue list.
 
 ## Overview
 
-Displays the number of times an issue's assignee has been changed as "Reply Count". A high reply count may indicate misalignment in requirements or a large number of review comments, serving as a useful metric for analysis.
+Displays the number of times an issue's assignee has been changed as "Reply count". A high reply count may indicate misalignment in requirements or a large number of review comments, serving as a useful metric for analysis.
 
 ### Key Features
 
@@ -40,7 +40,7 @@ Displays the number of times an issue's assignee has been changed as "Reply Coun
 ### Issue List
 
 1. Open "Options" in the issue list
-2. Move "Reply Count" from "Available columns" to "Selected columns"
+2. Move "Reply count" from "Available columns" to "Selected columns"
 3. Click "Apply"
 
 ## Reply Count Rules
@@ -55,7 +55,7 @@ Displays the number of times an issue's assignee has been changed as "Reply Coun
 
 Hover over the reply count to see the assignee change history in a tooltip.
 
-**Example (Reply Count = 3):**
+**Example (Reply count = 3):**
 ```
 Taro Tanaka
  - Hanako Sato
