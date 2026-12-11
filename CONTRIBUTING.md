@@ -16,6 +16,36 @@ master は、利用者に配っている版です。README の手順で `git clo
 4. 出すと決めたら、下書きを外してマージする（マージコミットで。squash や rebase にしない）。続けて Release（タグ `v<版>`）を公開する
 5. master を、ほかの開発ブランチ（1 で切った次の版など）へ PR でマージする（リベースしない）
 
+## 画面の文言
+
+画面の文言は `config/locales/<機能>_<言語>.yml` に置きます。言語は、日本語（ja）・英語（en）・フランス語（fr）・ドイツ語（de）の 4 つです。
+
+- 4 つの言語をそろえます。キーを足す・消す・名前を変えるときは、4 つのファイルを同じように直します。差し込み（`%{count}` など）も 4 つで同じにします
+- 意味の元は日本語です。英語・フランス語・ドイツ語は日本語から訳し、Redmine 本体のその言語の言葉にそろえます（プラグインの文言は Redmine の画面の中に出るため）
+
+  | 日本語 | 英語 | フランス語 | ドイツ語 |
+  |---|---|---|---|
+  | チケット | issue | demande | Ticket |
+  | 子チケット | subtask | sous-tâche | untergeordnetes Ticket |
+  | 親チケット | parent task | tâche parente | übergeordnetes Ticket |
+  | 担当者 | assignee | assigné | zugewiesene Person |
+  | ステータス | status | statut | Status |
+  | カスタムフィールド | custom field | champ personnalisé | benutzerdefiniertes Feld |
+  | 注記（コメント） | notes | notes | Kommentare |
+  | 題名 | subject | sujet | Thema |
+  | 期日 | due date | échéance | Abgabedatum |
+
+  表に無い言葉は、Redmine 本体の言語ファイル（`config/locales/<言語>.yml`）で同じものを指す言葉を探して使います
+- 書き方:
+  - 英語は、文の頭だけを大文字にします（例: "Reply count"）
+  - フランス語は vous で書き、`:` `;` `?` `!` の前に、改行しない空白（U+00A0）を置きます
+  - ドイツ語は Sie で書きます
+  - 引用符は、どの言語も `"…"` にします（« » や „ “ にしない）
+  - 数を差し込む文は、数が 1 のときにも正しく読めるようにします。`one:` / `other:` に分けるか、「名前: 数」の形にします
+- 文言が出る場所の広さを見て長さを決めます。メニュー・一覧の列名・入力欄の左の名前・ボタン・右クリックのメニューは狭いので、フランス語・ドイツ語でも短い言い方にします
+- 画面の文言を変えたら、その文言を引いている説明（`docs/`・README）と試験（`TEST_SPEC.md`）も直します
+- PR とプッシュのたびに、自動チェック（`.github/workflows/locales.yml`）が、4 つのファイルがそろっているか（ファイル・キー・差し込み・引用符・フランス語の空白）を調べます。× が付いたら、マージの前に直します
+
 ## 対応する Ruby
 
 - プラグインは、README の「対応 Redmine」に書いた Redmine が動く、いちばん古い Ruby でも動くように書きます（今は、Redmine 5.0 が動く Ruby 2.5）
