@@ -146,12 +146,17 @@ rescue => e
   puts "[#{id}] NG: #{e.class}: #{e.message} #{e.backtrace.first}"
 end
 
-$api = ActionDispatch::Integration::Session.new(Rails.application)
+# Redmine をサブディレクトリの下で動かしているとき（RAILS_RELATIVE_URL_ROOT）は、ログインの cookie の path もその下になる。
+# 実際の要求と同じ形で呼ぶよう、アプリをその下に置き、呼ぶ道の頭に付ける（サブディレクトリが無ければ PFX は空）
+PFX = Redmine::Utils.relative_url_root.to_s
+APP = PFX.empty? ? Rails.application : Rack::URLMap.new(PFX => Rails.application)
+
+$api = ActionDispatch::Integration::Session.new(APP)
 $api.host = 'localhost'
 
 def call_api(key, query, format = 'json')
   headers = key ? { 'X-Redmine-API-Key' => key } : {}
-  $api.get "/new_issue_fields.#{format}?#{query}", :headers => headers
+  $api.get "#{PFX}/new_issue_fields.#{format}?#{query}", :headers => headers
   body = $api.response.body
   body = (JSON.parse(body) rescue {}) if format == 'json'
   [$api.response.status, body]
@@ -178,11 +183,11 @@ end
 
 # 画面にログインした利用者
 def web_login(login)
-  s = ActionDispatch::Integration::Session.new(Rails.application)
+  s = ActionDispatch::Integration::Session.new(APP)
   s.host = 'localhost'
-  s.get '/login'
+  s.get "#{PFX}/login"
   token = s.response.body[/name="authenticity_token" value="([^"]+)"/, 1]
-  s.post '/login', :params => { :username => login, :password => PASSWORD, :authenticity_token => CGI.unescapeHTML(token.to_s) }
+  s.post "#{PFX}/login", :params => { :username => login, :password => PASSWORD, :authenticity_token => CGI.unescapeHTML(token.to_s) }
   raise "login failed: #{login} #{s.response.status} #{s.response.location}" unless s.response.status == 302 && s.response.location.to_s !~ %r{/login}
 
   s
@@ -192,7 +197,7 @@ end
 def new_issue_form(sess, project, tracker, status = nil)
   issue = { :tracker_id => tracker.id }
   issue[:status_id] = status.id if status
-  sess.get "/projects/#{project.identifier}/issues/new", :params => { :issue => issue }
+  sess.get "#{PFX}/projects/#{project.identifier}/issues/new", :params => { :issue => issue }
   raise "form status #{sess.response.status}" unless sess.response.status == 200
 
   doc = Nokogiri::HTML(sess.response.body)
@@ -384,12 +389,12 @@ begin
     required_count = s['required_fields'].size + s['required_custom_field_ids'].size
     headers = { 'X-Redmine-API-Key' => k_mgr, 'CONTENT_TYPE' => 'application/json' }
     body = { 'issue' => { 'project_id' => p1.id, 'tracker_id' => t_feature.id, 'subject' => "#{PREFIX} create", 'priority_id' => priority.id } }
-    $api.post '/issues.json', :params => body.to_json, :headers => headers
+    $api.post "#{PFX}/issues.json", :params => body.to_json, :headers => headers
     st1 = $api.response.status
     errors = (JSON.parse($api.response.body)['errors'] rescue [])
     body['issue']['due_date'] = (Date.today + 30).to_s  # 開始日は作成日になるので、その後の日
     body['issue']['custom_fields'] = [{ 'id' => cf_req.id, 'value' => 'x' }, { 'id' => cf_always.id, 'value' => 'y' }]
-    $api.post '/issues.json', :params => body.to_json, :headers => headers
+    $api.post "#{PFX}/issues.json", :params => body.to_json, :headers => headers
     st2 = $api.response.status
     [st1 == 422 && errors.size == required_count && required_count == 3 && st2 == 201,
      "without=#{st1} #{errors} required=#{required_count} with=#{st2} #{$api.response.body[0, 200]}"]
