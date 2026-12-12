@@ -989,9 +989,9 @@ vis_project = ->(name) {
   pr
 }
 vis_setting = ->(name, scope_type, scope_id) {
-  s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
-  vis_made[:settings] << s
-  s
+  vis_s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
+  vis_made[:settings] << vis_s
+  vis_s
 }
 # メンバーのロール（「表示できるユーザー」はすべて）と、「表示できるユーザー」を絞ったロール
 vis_role = Role.create!(name: "Vis_#{vis_sfx}", permissions: [:view_issues], users_visibility: 'all')
@@ -1057,9 +1057,9 @@ vis_project = ->(name) {
   pr
 }
 vis_setting = ->(name, scope_type, scope_id) {
-  s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
-  vis_made[:settings] << s
-  s
+  vis_s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
+  vis_made[:settings] << vis_s
+  vis_s
 }
 # メンバーのロール（「表示できるユーザー」はすべて）と、「表示できるユーザー」を絞ったロール
 vis_role = Role.create!(name: "Vis_#{vis_sfx}", permissions: [:view_issues], users_visibility: 'all')
@@ -1125,9 +1125,9 @@ vis_project = ->(name) {
   pr
 }
 vis_setting = ->(name, scope_type, scope_id) {
-  s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
-  vis_made[:settings] << s
-  s
+  vis_s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
+  vis_made[:settings] << vis_s
+  vis_s
 }
 # メンバーのロール（「表示できるユーザー」はすべて）と、「表示できるユーザー」を絞ったロール
 vis_role = Role.create!(name: "Vis_#{vis_sfx}", permissions: [:view_issues], users_visibility: 'all')
@@ -1193,9 +1193,9 @@ vis_project = ->(name) {
   pr
 }
 vis_setting = ->(name, scope_type, scope_id) {
-  s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
-  vis_made[:settings] << s
-  s
+  vis_s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
+  vis_made[:settings] << vis_s
+  vis_s
 }
 # メンバーのロール（「表示できるユーザー」はすべて）と、「表示できるユーザー」を絞ったロール
 vis_role = Role.create!(name: "Vis_#{vis_sfx}", permissions: [:view_issues], users_visibility: 'all')
@@ -1261,9 +1261,9 @@ vis_project = ->(name) {
   pr
 }
 vis_setting = ->(name, scope_type, scope_id) {
-  s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
-  vis_made[:settings] << s
-  s
+  vis_s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
+  vis_made[:settings] << vis_s
+  vis_s
 }
 # メンバーのロール（「表示できるユーザー」はすべて）と、「表示できるユーザー」を絞ったロール
 vis_role = Role.create!(name: "Vis_#{vis_sfx}", permissions: [:view_issues], users_visibility: 'all')
@@ -1395,9 +1395,9 @@ vis_project = ->(name) {
   pr
 }
 vis_setting = ->(name, scope_type, scope_id) {
-  s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
-  vis_made[:settings] << s
-  s
+  vis_s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
+  vis_made[:settings] << vis_s
+  vis_s
 }
 # メンバーのロール（「表示できるユーザー」はすべて）と、「表示できるユーザー」を絞ったロール
 vis_role = Role.create!(name: "Vis_#{vis_sfx}", permissions: [:view_issues], users_visibility: 'all')
@@ -1516,9 +1516,9 @@ vis_project = ->(name) {
   pr
 }
 vis_setting = ->(name, scope_type, scope_id) {
-  s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
-  vis_made[:settings] << s
-  s
+  vis_s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
+  vis_made[:settings] << vis_s
+  vis_s
 }
 # メンバーのロール（「表示できるユーザー」はすべて）と、「表示できるユーザー」を絞ったロール
 vis_role = Role.create!(name: "Vis_#{vis_sfx}", permissions: [:view_issues], users_visibility: 'all')
@@ -1676,9 +1676,9 @@ vis_project = ->(name) {
   pr
 }
 vis_setting = ->(name, scope_type, scope_id) {
-  s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
-  vis_made[:settings] << s
-  s
+  vis_s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
+  vis_made[:settings] << vis_s
+  vis_s
 }
 # メンバーのロール（「表示できるユーザー」はすべて）と、「表示できるユーザー」を絞ったロール
 vis_role = Role.create!(name: "Vis_#{vis_sfx}", permissions: [:view_issues], users_visibility: 'all')
@@ -1958,9 +1958,9 @@ vis_project = ->(name) {
   pr
 }
 vis_setting = ->(name, scope_type, scope_id) {
-  s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
-  vis_made[:settings] << s
-  s
+  vis_s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
+  vis_made[:settings] << vis_s
+  vis_s
 }
 # メンバーのロール（「表示できるユーザー」はすべて）と、「表示できるユーザー」を絞ったロール
 vis_role = Role.create!(name: "Vis_#{vis_sfx}", permissions: [:view_issues], users_visibility: 'all')
@@ -2060,9 +2060,9 @@ vis_project = ->(name) {
   pr
 }
 vis_setting = ->(name, scope_type, scope_id) {
-  s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
-  vis_made[:settings] << s
-  s
+  vis_s = StudioSetting.create!(name: "Vis_#{name}_#{vis_sfx}", schema_type: 'work', scope_type: scope_type, scope_id: scope_id, schema_version: 0, created_by: admin, updated_by: admin)
+  vis_made[:settings] << vis_s
+  vis_s
 }
 # メンバーのロール（「表示できるユーザー」はすべて）と、「表示できるユーザー」を絞ったロール
 vis_role = Role.create!(name: "Vis_#{vis_sfx}", permissions: [:view_issues], users_visibility: 'all')
@@ -2377,12 +2377,13 @@ Member.create!(principal: owner, project: home, roles: [rs_role])
 Member.create!(principal: sharer, project: share, roles: [rs_role])
 [owner, sharer, outsider].each(&:reload)
 # project の設定を作る（ids は読める範囲のプロジェクト。nil なら送らない。writer が書く）
+# 中の変数は、試験で使う s などと重ならない名前にする（前の試験が外に s を作っていると、ラムダがそれを書き換えるため）
 rs_setting = ->(readable_scope, ids = nil, writer = admin, scope_id = home.id) {
-  s = StudioSetting.new(name: "Rs_#{readable_scope}", schema_type: t, scope_type: 'project', scope_id: scope_id,
-                        readable_scope: readable_scope, schema_version: 0, created_by: writer, updated_by: writer)
-  s.assign_readable_project_ids(ids, writer) unless ids.nil?
-  raise s.errors.full_messages.join(', ') unless s.create_with_history(writer) == :created
-  s
+  rs_new = StudioSetting.new(name: "Rs_#{readable_scope}", schema_type: t, scope_type: 'project', scope_id: scope_id,
+                             readable_scope: readable_scope, schema_version: 0, created_by: writer, updated_by: writer)
+  rs_new.assign_readable_project_ids(ids, writer) unless ids.nil?
+  raise rs_new.errors.full_messages.join(', ') unless rs_new.create_with_history(writer) == :created
+  rs_new
 }
 rs_global = -> {
   StudioSetting.create!(name: 'Rs_global', schema_type: t, scope_type: 'global', schema_version: 0, created_by: admin, updated_by: admin)
@@ -5744,7 +5745,7 @@ $mine = (Send-As $SharerKey GET "/users/$RsSharerId/studio_settings.json").Json.
 ```powershell
 $xml = "<studio_setting><name>rs_xml</name><schema_type>$RT</schema_type><scope_type>project</scope_type><scope_id>$RsHome</scope_id><payload>{}</payload><schema_version>0</schema_version><readable_scope>projects</readable_scope><readable_project_ids type=`"array`"><id>$RsShare</id></readable_project_ids></studio_setting>"
 $x = Send-As $OwnerKey POST '/studio_settings.xml?include=readable_projects' $xml 'application/xml'
-"$($x.Status) $($x.Raw -match '<readable_scope>projects</readable_scope>') $($x.Raw -match "<readable_projects type=`"array`"><project id=`"$RsShare`"") $($x.Raw -match '<editable>true</editable>')"
+"$($x.Status) $($x.Raw -match '<readable_scope>projects</readable_scope>') $($x.Raw -match ('<readable_projects type="array"><project id="' + $RsShare + '"')) $($x.Raw -match '<editable>true</editable>')"
 $XId = ([xml]$x.Raw).studio_setting.id
 # include が無ければ readable_projects の要素を出さない
 $x2 = Send-As $OwnerKey GET "/studio_settings/$XId.xml" $null 'application/xml'
