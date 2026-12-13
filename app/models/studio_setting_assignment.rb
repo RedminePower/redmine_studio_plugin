@@ -87,7 +87,7 @@ class StudioSettingAssignment < ActiveRecord::Base
 
   # 割り当てられるのは、割り当てる人から見える、有効な利用者（グループ・匿名は除く）。
   # 見えない相手は、いない相手と同じ文で断る（だれがいるかを知らせない）。
-  # project の設定は、そのプロジェクトのメンバーにだけ割り当てる（メンバーでない人は開けない。管理者はどれでも開ける）
+  # project の設定は、その設定を読める人（範囲のプロジェクトのメンバーと、読める範囲の人。管理者はどれでも読める）にだけ割り当てる
   def user_must_be_assignable
     return if user_id.blank? || assigned_by.nil?
 

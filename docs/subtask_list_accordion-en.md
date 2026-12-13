@@ -12,7 +12,7 @@ This feature converts the subtask list into an accordion format that can be coll
 ### Key Features
 
 - Collapse/expand each level of the subtask list
-- "Expand All" and "Collapse All" links at the top of the subtask list
+- "Expand all" and "Collapse all" links at the top of the subtask list
 - Right-click context menu for quick operations
 
 ### Activation Conditions
@@ -22,12 +22,12 @@ If there are only direct child issues, the standard subtask list is displayed.
 
 ## Plugin Settings
 
-Configure from the Admin menu under "Plugins" > "Redmine Studio Plugin".
+Configure from the Admin menu under "Plugins" > "Redmine Studio plugin".
 
 | Setting | Default Value | Description |
 |---------|---------------|-------------|
-| Enable server-side processing mode | Enabled | Mode that generates the subtask list HTML on the server side |
-| Expand all child issues by default | Disabled | Whether to expand all child issues on initial display |
+| Enable server processing mode | Enabled | Mode that generates the subtask list HTML on the server side |
+| Expand all subtasks by default | Disabled | Whether to expand all child issues on initial display |
 | Trackers to collapse | None | Issues with specified trackers will be collapsed by default |
 
 ### Server-side Processing Mode vs Client-side Processing Mode
@@ -46,7 +46,7 @@ This feature has two operation modes.
 
 ### Trackers to Collapse
 
-This setting is only available when "Expand all child issues by default" is enabled.
+This setting is only available when "Expand all subtasks by default" is enabled.
 
 Issues with specified trackers will be displayed collapsed by default, regardless of the expand all setting.
 This allows you to collapse specific trackers (e.g., Task, Bug) while keeping important trackers (e.g., Feature, Milestone) expanded.
@@ -57,9 +57,9 @@ Each user can configure these settings from "My account".
 
 | Setting | Default Value | Description |
 |---------|---------------|-------------|
-| Maximum child issues for auto-expanding tree | 0 | Automatically expand the tree when the number of child issues is at or below this value |
+| Subtask limit for default expansion | 0 | Automatically expand the tree when the number of child issues is at or below this value |
 
-> **Note:** If "Expand all child issues by default" is enabled in plugin settings, this user setting is ignored.
+> **Note:** If "Expand all subtasks by default" is enabled in plugin settings, this user setting is ignored.
 
 ### Behavior Examples
 
@@ -75,8 +75,8 @@ The following links are displayed at the top of the subtask list.
 
 | Link | Action |
 |------|--------|
-| Expand All | Expand all child issues |
-| Collapse All | Collapse all child issues, showing only direct children |
+| Expand all | Expand all child issues |
+| Collapse all | Collapse all child issues, showing only direct children |
 
 ### Right-click Context Menu
 
@@ -86,7 +86,7 @@ Right-clicking on an issue in the subtask list displays the following menu.
 |-----------|--------|
 | Expand this tree | Expand all issues under the selected issue |
 | Collapse this tree | Collapse all issues under the selected issue |
-| Expand all at this level | Expand all issues at the same level as the selected issue |
+| Expand all at the same level | Expand all issues at the same level as the selected issue |
 
 ### Collapse/Expand Operations
 

@@ -190,7 +190,7 @@ puts ac.max_issues_per_run == 50
 
 設定画面のフォームラベルとバリデーションエラーメッセージの属性名は `AutoClose.human_attribute_name` で解決される。
 モデルは `ActiveRecord::Base` 直接継承のため Redmine の `field_*` 探索（Redmine 6.x では `ApplicationRecord` にある）を通らず、
-Rails 標準の `activerecord.attributes.auto_close.*` キーで翻訳する（locale: `auto_close_ja.yml` / `auto_close_en.yml`）。
+Rails 標準の `activerecord.attributes.auto_close.*` キーで翻訳する（locale: `auto_close_ja.yml` / `auto_close_en.yml` / `auto_close_fr.yml` / `auto_close_de.yml`）。
 本テストはロケールを明示して翻訳値を確認する（意図が翻訳確認のため、ロケール固定は正当）。
 
 **確認方法:**
@@ -209,7 +209,7 @@ ja_ok = I18n.with_locale(:ja) do
   ja_expected.all? { |attr, label| AutoClose.human_attribute_name(attr) == label }
 end
 en_ok = I18n.with_locale(:en) do
-  AutoClose.human_attribute_name(:trigger_type) == 'Type' &&
+  AutoClose.human_attribute_name(:trigger_type) == 'Trigger type' &&
     AutoClose.human_attribute_name(:project_ids) == 'Projects'
 end
 puts ja_ok

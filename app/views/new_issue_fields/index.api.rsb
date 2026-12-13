@@ -1,0 +1,71 @@
+api.array :new_issue_fields do
+  @results.each do |result|
+    api.new_issue_field do
+      if result[:reason]
+        api.project(:id => result[:project_id])
+        api.reason result[:reason]
+        next
+      end
+
+      api.project(:id => result[:project].id, :name => result[:project].name)
+
+      api.array :custom_fields do
+        result[:custom_fields].each do |cf|
+          api.custom_field do
+            api.id cf[:id]
+            api.name cf[:name]
+            api.field_format cf[:field_format]
+            api.multiple cf[:multiple]
+            api.default_value cf[:default_value]
+            api.array :possible_values do
+              cf[:possible_values].each do |v|
+                api.possible_value do
+                  api.value v[:value]
+                  api.label v[:label]
+                end
+              end
+            end
+          end
+        end
+      end
+
+      api.array :trackers do
+        result[:trackers].each do |t|
+          api.tracker do
+            api.id t[:tracker].id
+            api.name t[:tracker].name
+            api.creatable t[:creatable]
+            api.default_status(:id => t[:default_status].id, :name => t[:default_status].name) if t[:default_status]
+            api.array :enabled_standard_fields do
+              t[:enabled_standard_fields].each { |name| api.field name }
+            end
+            api.array :custom_field_ids do
+              t[:custom_field_ids].each { |id| api.id id }
+            end
+            api.array :statuses do
+              t[:statuses].each do |s|
+                api.status do
+                  api.id s[:status].id
+                  api.name s[:status].name
+                  api.is_closed s[:status].is_closed?
+                  api.array :required_fields do
+                    s[:required_fields].each { |name| api.field name }
+                  end
+                  api.array :required_custom_field_ids do
+                    s[:required_custom_field_ids].each { |id| api.id id }
+                  end
+                  api.array :read_only_fields do
+                    s[:read_only_fields].each { |name| api.field name }
+                  end
+                  api.array :read_only_custom_field_ids do
+                    s[:read_only_custom_field_ids].each { |id| api.id id }
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end

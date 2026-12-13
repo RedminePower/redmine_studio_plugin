@@ -1,0 +1,2 @@
+fr:
+  error_activity_infos_failed: "Redmine n'a pas pu générer l'activité. Réessayez plus tard. Si le problème persiste, contactez votre administrateur Redmine (la cause est enregistrée dans le journal de Redmine)."

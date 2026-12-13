@@ -1,0 +1,4 @@
+de:
+  error_email_not_found: "Die E-Mail-Adresse dieses Benutzers kann nicht abgerufen werden."
+  error_email_hidden: "Dieser Benutzer hat seine E-Mail-Adresse nicht veröffentlicht. Daher kann kein Teams-Chat geöffnet werden."
+  error_communication_failed: "Die E-Mail-Adresse des Benutzers konnte nicht abgerufen werden, da die Kommunikation mit dem Server fehlgeschlagen ist."

@@ -1,0 +1,17 @@
+# frozen_string_literal: true
+
+fr:
+  label_subtask_list_accordion: "Accordéon de la liste des sous-tâches"
+  subtask_list_accordion_list_all_expand: "Déplier tout"
+  subtask_list_accordion_list_all_collapse: "Plier tout"
+  subtask_list_accordion_context_menu_expand: "Déplier cette arborescence"
+  subtask_list_accordion_context_menu_collapse: "Plier cette arborescence"
+  subtask_list_accordion_context_menu_all_expand_next: "Déplier tout au même niveau"
+  field_subtasks_default_expand_limit_upper: "Limite de sous-tâches pour le dépliage par défaut"
+  subtask_list_accordion_label_enable_server_scripting_mode: "Activer le mode de traitement côté serveur"
+  subtask_list_accordion_label_enable_server_scripting_mode_hint: "Affiche plus vite les grandes arborescences de sous-tâches, mais ne peut pas être utilisé avec d'autres plugins qui modifient la liste des sous-tâches (ex. : le plugin subtask_list_columns)."
+  subtask_list_accordion_label_expand_all: "Déplier toutes les sous-tâches par défaut"
+  subtask_list_accordion_label_expand_all_hint: "Une fois activé, le paramètre \"Limite de sous-tâches pour le dépliage par défaut\" de chaque utilisateur n'a plus d'effet."
+  subtask_list_accordion_label_collapsed_trackers: "Trackers à plier"
+  subtask_list_accordion_label_collapsed_trackers_hint: "Sélectionnez les trackers des demandes à plier par défaut."
+  subtask_list_accordion_label_collapsed_trackers_hint_disabled: "Disponible uniquement si \"Déplier toutes les sous-tâches par défaut\" est activé."

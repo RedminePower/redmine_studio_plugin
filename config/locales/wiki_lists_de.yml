@@ -1,0 +1,2 @@
+de:
+  ref_issues_display_limit_reached: "* Angezeigte Tickets: %{limit} von %{total}. Mit -n=ANZAHL können Sie die Grenze ändern."

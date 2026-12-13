@@ -5,7 +5,6 @@ ja:
   label_trigger: "トリガー"
   label_triggers_child_closed: "全子チケット終了時"
   label_triggers_expired: "期限切れ時"
-  label_triggers_status_changed: "ステータス変更時"
   label_action: "アクション"
   field_title: "タイトル"
   field_is_enabled: "有効"

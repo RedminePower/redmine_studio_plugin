@@ -22,6 +22,11 @@ Rails.application.routes.draw do
 
   # Issues Bulk Write (create/update multiple issues in one request)
   post 'issues/bulk_write', to: 'issues_bulk_write#create'
+  # 全部取り消しの一括作成の、確定した結果の問い合わせ
+  get 'bulk_write_requests/:request_id', to: 'bulk_write_requests#show', constraints: { request_id: /[A-Za-z0-9_-]{1,64}/ }
+
+  # New Issue Fields（新しいチケットの項目の決まり。issues/ の下に置くと本体の issues#show に当たるので外に置く）
+  get 'new_issue_fields', to: 'new_issue_fields#index'
 
   # Issues With Extras (issues API with plugin-provided extra fields: reply_count / children_count)
   resources :issues_with_extras, only: [:index, :show]

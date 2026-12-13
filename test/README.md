@@ -26,6 +26,8 @@
 | `features/status_background/TEST_SPEC.md` | Status Background（ステータスによるチケットの背景色）テスト |
 | `features/time_entry_summaries/TEST_SPEC.md` | Time Entry Summaries API（作業時間の要約）テスト |
 | `features/server_logs_api/TEST_SPEC.md` | Server Logs API（ログのファイルの一覧・範囲のバイト）と Info API の追加項目テスト |
+| `features/issues_bulk_write/TEST_SPEC.md` | Issues Bulk Write API（複数チケットの作成/更新・全部取り消し）テスト |
+| `features/new_issue_fields_api/TEST_SPEC.md` | New Issue Fields API（新しいチケットの必須/読み取り専用の項目）テスト |
 
 ## テストの種類
 
@@ -176,3 +178,5 @@ Claude に以下のように依頼してください:
 - `oauth_client_api のテストを実行してください`
 - `time_entry_summaries のテストを実行してください`
 - `server_logs_api のテストを実行してください`
+- `issues_bulk_write のテストを実行してください`
+- `new_issue_fields_api のテストを実行してください`

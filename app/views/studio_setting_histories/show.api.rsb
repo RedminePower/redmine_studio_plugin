@@ -5,7 +5,8 @@ api.studio_setting_history do
   api.name @history.name
   api.schema_type @history.schema_type
   api.scope_type @history.scope_type
-  api.scope_id @history.scope_id
+  api_scope_id(api, @history.scope_type, @history.scope_id)
+  api.readable_scope @history.readable_scope_value
   api.schema_version @history.schema_version
   api.change_type @history.change_type
   api.restored_from_version @history.restored_from_version
@@ -14,4 +15,12 @@ api.studio_setting_history do
   api.changed_on @history.changed_on
   api_user_ref(api, :changed_by, @history.changed_by)
   api.payload @history.payload
+
+  if @include_readable_projects
+    api.array :readable_projects do
+      @history.visible_readable_projects(User.current).each do |project|
+        api.project(:id => project.id, :name => project.name)
+      end
+    end
+  end
 end

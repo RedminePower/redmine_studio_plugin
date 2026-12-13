@@ -1,6 +1,6 @@
 # Children Count
 
-Adds a "Children Count" column to the issue list.
+Adds a "Subtask count" column to the issue list.
 
 ## Overview
 
@@ -37,7 +37,7 @@ Displays the number of direct child issues for each issue in the list. A high ch
 ### Issue List
 
 1. Open "Options" in the issue list
-2. Move "Children Count" from "Available columns" to "Selected columns"
+2. Move "Subtask count" from "Available columns" to "Selected columns"
 3. Click "Apply"
 
 ### Navigating to Child Issues
@@ -55,7 +55,7 @@ When the count is 0, the number is not a link.
 
 Hover over the children count to see the IDs and subjects of child issues in a tooltip.
 
-**Example (Children Count = 3):**
+**Example (Subtask count = 3):**
 ```
 #1234 Spec review comment 1
 #1235 Spec review comment 2

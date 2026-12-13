@@ -1,10 +1,10 @@
-# Journals List (Comment History)
+# Journals List (Notes history)
 
 Displays comment history in the issue list.
 
 ## Overview
 
-Adds a "Comment History" display option to the issue list. When enabled, a table of comments is displayed below each issue row, allowing you to see at a glance who made what comments — useful for tracking review discussions.
+Adds a "Notes history" display option to the issue list. When enabled, a table of comments is displayed below each issue row, allowing you to see at a glance who made what comments — useful for tracking review discussions.
 
 This feature works as a block column, just like "Description" and "Last notes", and is available in both the standard Redmine issue list and the `ref_issues` macro.
 
@@ -23,7 +23,7 @@ This feature works as a block column, just like "Description" and "Last notes", 
 ### Issue List
 
 1. Open "Options" in the issue list
-2. Check "Comment History" in the "Display" section
+2. Check "Notes history" in the "Display" section
 3. Click "Apply"
 
 ### ref_issues Macro
@@ -84,8 +84,8 @@ Right-clicking on a comment row in the comment history displays the following me
 
 | Menu Item | Action |
 |-----------|--------|
-| Show detail | Expand the right-clicked comment (shown only when collapsed) |
-| Hide detail | Collapse the right-clicked comment (shown only when expanded) |
+| Show details | Expand the right-clicked comment (shown only when collapsed) |
+| Hide details | Collapse the right-clicked comment (shown only when expanded) |
 | Show all details | Expand all comments for the same issue |
 | Hide all details | Collapse all comments for the same issue |
 

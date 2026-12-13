@@ -19,6 +19,7 @@ class StudioSettingHistoriesController < ApplicationController
     @total_count = scope.count
     @histories = scope.limit(@limit).offset(@offset)
     @include_payload = params[:include].to_s.include?('payload')
+    @include_readable_projects = include_readable_projects?
 
     respond_to do |format|
       format.api
@@ -27,6 +28,7 @@ class StudioSettingHistoriesController < ApplicationController
 
   # GET /studio_settings/:studio_setting_id/histories/:version
   def show
+    @include_readable_projects = include_readable_projects?
     respond_to do |format|
       format.api
     end
@@ -34,6 +36,14 @@ class StudioSettingHistoriesController < ApplicationController
 
   # DELETE /studio_settings/:studio_setting_id/histories/:version
   def destroy
+    # 論理削除した設定の履歴は消さない（［復元］で戻せる版が、直せる人の判断で失われないように）
+    if @studio_setting.deleted?
+      respond_to do |format|
+        format.api { render_api_errors('Cannot delete a version of a deleted setting') }
+      end
+      return
+    end
+
     unless @history.deletable?
       respond_to do |format|
         format.api { render_api_errors('Cannot delete the current version') }
@@ -79,7 +89,7 @@ class StudioSettingHistoriesController < ApplicationController
     if @studio_setting.restore_from_version(version, User.current, comment: comment)
       respond_to do |format|
         format.api do
-          @include_options = { include_payload: true }
+          @include_options = { include_payload: true, include_readable_projects: include_readable_projects? }
           render 'studio_settings/show', status: :ok
         end
       end
@@ -107,6 +117,10 @@ class StudioSettingHistoriesController < ApplicationController
     return nil unless raw.is_a?(String) && raw.strip.match?(/\A\d+\z/)
 
     raw.strip.to_i
+  end
+
+  def include_readable_projects?
+    params[:include].to_s.split(',').map(&:strip).include?('readable_projects')
   end
 
   def find_history

@@ -1,0 +1,14 @@
+# frozen_string_literal: true
+
+de:
+  label_status_background: "Ticket-Hintergrund nach Status"
+  status_background_label_enabled: "Hintergrundfarbe ändern"
+  status_background_label_enabled_hint: "Auf der Ticketseite erhält der Bereich mit der Beschreibung und den übrigen Feldern eine zum Status passende Hintergrundfarbe."
+  status_background_label_color: "Hintergrundfarbe"
+  status_background_label_default_hint: "Standardmäßig deaktiviert. Wenn aktiviert und keine Farben gewählt sind, werden nur geschlossene Status hellgrau dargestellt."
+  status_background_color_none: "(Nicht ändern)"
+  status_background_color_gray: "Hellgrau"
+  status_background_color_blue: "Hellblau"
+  status_background_color_green: "Hellgrün"
+  status_background_color_red: "Hellrot"
+  status_background_color_custom: "Eigene Farbe"

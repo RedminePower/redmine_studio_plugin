@@ -7,17 +7,27 @@ en:
             scope_id:
               user_not_found: "must be an existing user"
               project_not_found: "must be an existing project"
+            readable_scope:
+              only_for_project: "must be members unless the setting is a project setting"
+            readable_project_ids:
+              only_for_projects: "can be given only when the readable scope is projects"
+              too_many:
+                one: "can have at most 1 project"
+                other: "can have at most %{count} projects"
+              project_not_found: "contains projects that do not exist: %{ids}"
         studio_setting_assignment:
           attributes:
             user_id:
               user_not_found: "does not exist: %{id}"
-              not_project_member: "is not a member of the project: %{id}"
+              not_project_member: "cannot read this setting: %{id}"
     attributes:
       studio_setting:
         name: "Name"
         schema_type: "Schema type"
         scope_type: "Scope type"
         scope_id: "Scope"
+        readable_scope: "Readable scope"
+        readable_project_ids: "Readable projects"
         payload: "Payload"
         schema_version: "Schema version"
         created_on: "Created on"
@@ -43,6 +53,6 @@ en:
         change_type: "Change type"
         restored_from_version: "Restored from version"
         comment: "Comment"
-        is_current: "Current flag"
+        is_current: "Current"
         changed_on: "Changed on"
         changed_by_id: "Changed by"

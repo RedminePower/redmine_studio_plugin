@@ -1,0 +1,17 @@
+# frozen_string_literal: true
+
+de:
+  label_subtask_list_accordion: "Akkordeon für die Liste der untergeordneten Tickets"
+  subtask_list_accordion_list_all_expand: "Alle ausklappen"
+  subtask_list_accordion_list_all_collapse: "Alle einklappen"
+  subtask_list_accordion_context_menu_expand: "Diesen Baum ausklappen"
+  subtask_list_accordion_context_menu_collapse: "Diesen Baum einklappen"
+  subtask_list_accordion_context_menu_all_expand_next: "Alle auf derselben Ebene ausklappen"
+  field_subtasks_default_expand_limit_upper: "Höchstzahl untergeordneter Tickets für das Ausklappen"
+  subtask_list_accordion_label_enable_server_scripting_mode: "Serverseitige Verarbeitung aktivieren"
+  subtask_list_accordion_label_enable_server_scripting_mode_hint: "Zeigt große Bäume untergeordneter Tickets schneller an, kann aber nicht zusammen mit anderen Plugins verwendet werden, die die Liste der untergeordneten Tickets ändern (z. B. das Plugin subtask_list_columns)."
+  subtask_list_accordion_label_expand_all: "Alle untergeordneten Tickets standardmäßig ausklappen"
+  subtask_list_accordion_label_expand_all_hint: "Wenn aktiviert, hat die Einstellung \"Höchstzahl untergeordneter Tickets für das Ausklappen\" der einzelnen Benutzer keine Wirkung."
+  subtask_list_accordion_label_collapsed_trackers: "Einzuklappende Tracker"
+  subtask_list_accordion_label_collapsed_trackers_hint: "Wählen Sie die Tracker der Tickets aus, die standardmäßig eingeklappt werden."
+  subtask_list_accordion_label_collapsed_trackers_hint_disabled: "Nur verfügbar, wenn \"Alle untergeordneten Tickets standardmäßig ausklappen\" aktiviert ist."

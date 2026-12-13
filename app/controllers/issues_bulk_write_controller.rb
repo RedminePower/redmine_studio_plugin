@@ -12,12 +12,17 @@
 # - create 時に notes を指定すると初期コメントとして journal に載る
 #   （Redmine 本体の POST /issues.json は notes を silent no-op で無視するが、本 API は init_journal で明示的に処理する）
 # - Partial success: 各 operation は独立トランザクション。1 件失敗しても他は commit
+# - "atomic": true なら全部取り消し：1 行でも作れなければ 1 件も作らない（AtomicIssueCreator。create だけ）
 # - レスポンスは operation ごとの結果配列（成功: issue / 失敗: errors）
 # - Redmine 本体の IssuesController#create / #update の処理を可能な限り踏襲し、既存 API と結果差分ゼロを目指す
 #   （call_hook、safe_attributes、権限チェックを踏襲）
 class IssuesBulkWriteController < ApplicationController
   # .api.rsb ビューで render_api_custom_values（CustomFieldsHelper）を使うため helper 参照が必要
   helper :custom_fields
+  helper :bulk_write
+
+  # 全部取り消しの指定とみなす値（JSON の true・1・"true"・"1"。XML は文字の "true"・"1" で届く）
+  ATOMIC_VALUES = [true, 'true', '1', 1].freeze
 
   # 状態変更 API のため必ず認証を要求する。accept_api_auth と併用することで API キー認証もサポートする。
   # 標準 Redmine の POST /issues.json は無認証で 401 を返すため、その挙動に揃える。
@@ -42,15 +47,25 @@ class IssuesBulkWriteController < ApplicationController
   #     ]
   #   }
   def create
-    operations = params[:operations]
+    # XML は一番外の要素が 1 つ要るので、全部取り消しの依頼は bulk_write で包んで送られる。包みがあればその中から読む
+    src = params[:bulk_write].is_a?(ActionController::Parameters) ? params[:bulk_write] : params
+    operations = src[:operations]
     unless operations.is_a?(Array) || operations.is_a?(ActionController::Parameters)
       return respond_to { |format| format.api { render_api_errors('operations must be an array') } }
     end
 
     ops = operations.respond_to?(:to_unsafe_hash) ? operations.map(&:to_unsafe_hash) : operations.map { |o| o.respond_to?(:to_unsafe_hash) ? o.to_unsafe_hash : o }
+    ops = ops.map { |o| o.is_a?(Hash) ? o.stringify_keys : {} }
 
     if ops.empty?
       return respond_to { |format| format.api { render_api_errors('operations must not be empty') } }
+    end
+
+    return create_atomic(src, ops) if ATOMIC_VALUES.include?(src[:atomic])
+
+    # 全部取り消しの項目を、今の道で黙って捨てない
+    if src.key?(:request_id) || ops.any? { |o| o.key?('key') || o.key?('parent_key') }
+      return respond_to { |format| format.api { render_api_errors('key, parent_key and request_id need "atomic": true') } }
     end
 
     @results = ops.each_with_index.map do |op_hash, index|
@@ -63,6 +78,34 @@ class IssuesBulkWriteController < ApplicationController
   end
 
   private
+
+  # ---- atomic（全部取り消し） ------------------------------------------
+
+  def create_atomic(src, ops)
+    rows = AtomicIssueCreator.parse_request(src[:request_id], ops)
+    return respond_to { |format| format.api { render_api_errors(rows) } } if rows.is_a?(String)
+
+    hook = ->(name, context) { call_hook(name, { params: params }.merge(context)) }
+    @outcome = AtomicIssueCreator.new(User.current, src[:request_id], rows, hook: hook).call
+
+    case @outcome.status
+    when :busy
+      # 同じ依頼番号の依頼がまだ処理中。結果は分からないので、同じ番号で送り直してもらう
+      render_status_errors(:conflict, 'request is being processed')
+    when :retryable
+      # 行と関係ない失敗（デッドロック・鍵の待ち・接続など）で巻き戻した。同じ番号で送り直してよい
+      render_status_errors(:service_unavailable, 'request was rolled back by a temporary database error; send it again with the same request_id')
+    else
+      respond_to do |format|
+        format.api
+      end
+    end
+  end
+
+  def render_status_errors(status, message)
+    @error_messages = [message]
+    render template: 'common/error_messages', formats: [:api], status: status, layout: nil
+  end
 
   # 1 operation を独立トランザクションで処理する。
   # 例外・バリデーションエラー・権限エラーは result hash に変換して返す。
@@ -83,54 +126,15 @@ class IssuesBulkWriteController < ApplicationController
 
   # ---- create ---------------------------------------------------------
   #
-  # Redmine 本体の IssuesController#create + #build_new_issue_from_params 相当の処理を行う。
-  # 差分:
-  # - notes が指定されていれば init_journal(User.current, notes) を明示的に呼ぶ
-  #   （本体の create は init_journal を呼ばないため、送っても silent no-op で無視される）
+  # Redmine 本体の IssuesController#create + #build_new_issue_from_params 相当の処理を行う（IssueCreateBuilder）。
   def process_create(op_hash, index)
-    issue_params = extract_issue_params(op_hash)
-
-    project = resolve_project(issue_params)
-    unless project
-      return { index: index, op: 'create', success: false, errors: ['project not found or not visible'] }
+    # 組み立て（権限・notes・'me'・トラッカーとステータスの既定）は全部取り消しの道と同じ部品で行う
+    builder = IssueCreateBuilder.new(User.current, extract_issue_params(op_hash))
+    unless builder.build
+      return { index: index, op: 'create', success: false, errors: [builder.error] }
     end
 
-    # 本体 IssuesController#create の権限チェック (line 152-154) を踏襲
-    unless User.current.allowed_to?(:add_issues, project, global: true)
-      return { index: index, op: 'create', success: false, errors: ['forbidden: add_issues permission required'] }
-    end
-
-    issue = Issue.new
-    issue.project = project
-    issue.author ||= User.current
-    if Setting.default_issue_start_date_to_creation_date?
-      issue.start_date ||= User.current.today
-    end
-
-    # notes を先に取り出し、init_journal で journal に載せる。
-    # 本体は init_journal を呼ばないため safe_attributes 経由の notes= は current_journal が nil で silent no-op になる。
-    # 本 API では notes が指定されていれば init_journal を明示的に呼び、載せる。
-    notes = extract_notes(issue_params)
-    issue.init_journal(User.current, notes || '')
-
-    # 本体 build_new_issue_from_params (line 631) 相当: 'me' を現在ユーザーに変換
-    if issue_params['assigned_to_id'] == 'me'
-      issue_params['assigned_to_id'] = User.current.id
-    end
-
-    apply_safe_attributes(issue, issue_params)
-
-    # 本体と同じく tracker / status の default 設定 (build_new_issue_from_params line 634-649)
-    if issue.tracker.nil?
-      issue.tracker = issue.allowed_target_trackers.first
-      unless issue.tracker
-        return { index: index, op: 'create', success: false, errors: ['no tracker allowed for new issue in project'] }
-      end
-    end
-    if issue.status.nil?
-      return { index: index, op: 'create', success: false, errors: ['no default issue status'] }
-    end
-
+    issue = builder.issue
     call_hook(:controller_issues_new_before_save, params: params, issue: issue)
 
     if issue.save
@@ -213,27 +217,6 @@ class IssuesBulkWriteController < ApplicationController
     raw = op_hash['issue'] || op_hash[:issue] || {}
     raw = raw.to_unsafe_hash if raw.respond_to?(:to_unsafe_hash)
     raw.stringify_keys
-  end
-
-  # issue_params から notes を破壊的に取り出す。
-  # 本体は notes を safe_attributes 経由で処理するが、本 API では init_journal で明示処理するため
-  # 事前に取り出しておく（重複適用防止）。
-  def extract_notes(issue_params)
-    notes = issue_params.delete('notes')
-    notes = notes.to_s if notes
-    notes.presence
-  end
-
-  # project_id からプロジェクトを解決する。identifier / id の両方に対応（本体 safe_attributes= と同挙動）。
-  def resolve_project(issue_params)
-    pid = issue_params['project_id']
-    return nil if pid.blank?
-
-    if pid.is_a?(String) && !/^\d*$/.match?(pid)
-      Project.find_by(identifier: pid)
-    else
-      Project.find_by(id: pid.to_i)
-    end
   end
 
   # 本体の safe_attributes= を呼ぶ。attrs の変更は自動的に safe_attributes= 側で filter される。

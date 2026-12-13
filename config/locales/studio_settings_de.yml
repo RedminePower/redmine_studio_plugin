@@ -1,0 +1,58 @@
+de:
+  activerecord:
+    errors:
+      models:
+        studio_setting:
+          attributes:
+            scope_id:
+              user_not_found: "muss ein vorhandener Benutzer sein"
+              project_not_found: "muss ein vorhandenes Projekt sein"
+            readable_scope:
+              only_for_project: "muss members sein, außer bei einer Projekteinstellung"
+            readable_project_ids:
+              only_for_projects: "können nur angegeben werden, wenn der Lesebereich projects ist"
+              too_many:
+                one: "dürfen höchstens 1 Projekt enthalten"
+                other: "dürfen höchstens %{count} Projekte enthalten"
+              project_not_found: "enthalten Projekte, die nicht existieren: %{ids}"
+        studio_setting_assignment:
+          attributes:
+            user_id:
+              user_not_found: "existiert nicht: %{id}"
+              not_project_member: "kann diese Einstellung nicht lesen: %{id}"
+    attributes:
+      studio_setting:
+        name: "Name"
+        schema_type: "Schematyp"
+        scope_type: "Bereichstyp"
+        scope_id: "Bereich"
+        readable_scope: "Lesebereich"
+        readable_project_ids: "Projekte mit Leserecht"
+        payload: "Inhalt der Einstellung"
+        schema_version: "Schemaversion"
+        created_on: "Angelegt am"
+        created_by_id: "Angelegt von"
+        updated_on: "Aktualisiert am"
+        updated_by_id: "Aktualisiert von"
+        deleted_on: "Gelöscht am"
+        deleted_by_id: "Gelöscht von"
+      studio_setting_assignment:
+        setting_id: "Einstellung"
+        user_id: "Benutzer"
+        assigned_on: "Zugewiesen am"
+        assigned_by_id: "Zugewiesen von"
+      studio_setting_history:
+        studio_setting_id: "Einstellung"
+        name: "Name"
+        schema_type: "Schematyp"
+        scope_type: "Bereichstyp"
+        scope_id: "Bereich"
+        payload: "Inhalt der Einstellung"
+        schema_version: "Schemaversion"
+        version: "Version"
+        change_type: "Art der Änderung"
+        restored_from_version: "Wiederhergestellt aus Version"
+        comment: "Kommentar"
+        is_current: "Aktuell"
+        changed_on: "Geändert am"
+        changed_by_id: "Geändert von"

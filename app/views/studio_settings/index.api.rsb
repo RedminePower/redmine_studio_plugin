@@ -1,22 +1,35 @@
-api.array :studio_settings, api_meta(:total_count => @total_count, :offset => @offset, :limit => @limit) do
+meta = { :total_count => @total_count, :offset => @offset, :limit => @limit }
+# usable_in_project_id で絞ったときは、そのプロジェクトにチケットを作れるかも返す
+meta[:creatable] = @creatable unless @creatable.nil?
+api.array :studio_settings, api_meta(meta) do
   @studio_settings.each do |setting|
     api.studio_setting do
       api.id setting.id
       api.name setting.name
       api.schema_type setting.schema_type
       api.scope_type setting.scope_type
-      api.scope_id setting.scope_id
+      api_scope_id(api, setting.scope_type, setting.scope_id)
+      api.readable_scope setting.readable_scope
       api.schema_version setting.schema_version
       api.version setting.version
       api.created_on setting.created_on
       api.updated_on setting.updated_on
       api.deleted_on setting.deleted_on
+      api.editable setting.editable?(User.current)
 
       api_user_ref(api, :created_by, setting.created_by)
       api_user_ref(api, :updated_by, setting.updated_by)
       api_user_ref(api, :deleted_by, setting.deleted_by)
 
       api.payload setting.payload if @include_options[:include_payload]
+
+      if @include_options[:include_readable_projects]
+        api.array :readable_projects do
+          setting.visible_readable_project_refs(User.current).each do |project|
+            api.project(:id => project.id, :name => project.name)
+          end
+        end
+      end
 
       if @include_options[:include_assignments]
         api.array :assignments do
