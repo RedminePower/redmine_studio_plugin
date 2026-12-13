@@ -516,13 +516,27 @@ end
 
 ## 3. HTTP テスト
 
-### [3-1] JSON で返る
+### 用意（HTTP テスト）
 
-見えるプロジェクトの ID を 1 つ取り、それを渡す。
+[3-1]・[3-2] で渡すプロジェクトを作る（プロジェクトが 1 つも無い Redmine でも流せるように）。前に止まって残っていたら、先に消してから作る。
 
 ```powershell
 $h = @{'X-Redmine-API-Key'='{ApiKey}'}
-$pid1 = ((Invoke-RestMethod -Uri '{BaseUrl}/projects.json?limit=1' -Headers $h).projects | Select-Object -First 1).id
+Invoke-WebRequest -Uri '{BaseUrl}/projects/nif-http.json' -Method Delete -Headers $h -SkipHttpErrorCheck | Out-Null
+$body = @{ project = @{ name = 'nif-http'; identifier = 'nif-http' } } | ConvertTo-Json
+$pid1 = (Invoke-RestMethod -Uri '{BaseUrl}/projects.json' -Method Post -Headers $h -Body $body -ContentType 'application/json').project.id
+Write-Host "created: $($pid1 -gt 0)"
+```
+
+**期待結果:** `created: True`
+
+### [3-1] JSON で返る
+
+用意で作ったプロジェクトの ID を渡す。
+
+```powershell
+$h = @{'X-Redmine-API-Key'='{ApiKey}'}
+$pid1 = (Invoke-RestMethod -Uri '{BaseUrl}/projects/nif-http.json' -Headers $h).project.id
 $r = Invoke-WebRequest -Uri "{BaseUrl}/new_issue_fields.json?project_ids=$pid1" -Headers $h -SkipHttpErrorCheck
 $j = $r.Content | ConvertFrom-Json
 Write-Host "status: $($r.StatusCode)"
@@ -539,7 +553,7 @@ Write-Host "has_trackers: $($j.new_issue_fields[0].PSObject.Properties.Name -con
 
 ```powershell
 $h = @{'X-Redmine-API-Key'='{ApiKey}'}
-$pid1 = ((Invoke-RestMethod -Uri '{BaseUrl}/projects.json?limit=1' -Headers $h).projects | Select-Object -First 1).id
+$pid1 = (Invoke-RestMethod -Uri '{BaseUrl}/projects/nif-http.json' -Headers $h).project.id
 $r = Invoke-WebRequest -Uri "{BaseUrl}/new_issue_fields.xml?project_ids=$pid1" -Headers $h -SkipHttpErrorCheck
 Write-Host "status: $($r.StatusCode)"
 Write-Host "root: $($r.Content -match '<new_issue_fields type=\"array\"')"
@@ -583,6 +597,15 @@ Write-Host "status: $($r.StatusCode)"
 
 **期待結果:** `status: 401`
 
+### 後片付け（HTTP テスト）
+
+```powershell
+$r = Invoke-WebRequest -Uri '{BaseUrl}/projects/nif-http.json' -Method Delete -Headers @{'X-Redmine-API-Key'='{ApiKey}'} -SkipHttpErrorCheck
+Write-Host "status: $($r.StatusCode)"
+```
+
+**期待結果:** `status: 204`
+
 ---
 
 ## テスト実行方法
@@ -597,7 +620,7 @@ Write-Host "status: $($r.StatusCode)"
 - バッチ 2 は、名前・識別子・ログインが `nif-test` で始まるステータス・トラッカー・ロール・カスタムフィールド・プロジェクト・ユーザーを作り、最初と最後（`ensure`）に消す。ワークフロー・チケット・カテゴリー・バージョンは、ロール・トラッカー・プロジェクトと一緒に消える。途中で止まっても、流し直せば最初に消してから作り直す
 - バッチ 2 は REST API の設定を一時的に有効にし、最後に元の値に戻す
 - カスタムフィールドは「すべてのプロジェクト」向けに作るが、テスト用のトラッカーだけで使うので、ほかのプロジェクトのチケットには影響しない
-- HTTP テストはデータを変えない
+- HTTP テストは、用意でプロジェクト `nif-http` を作り、後片付けで消す
 
 ### Runner テスト実行時の注意事項
 
