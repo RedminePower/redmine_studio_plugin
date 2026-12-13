@@ -1024,7 +1024,10 @@ Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -Body $body -WebSession $s
 $response = Invoke-WebRequest -Uri '{BaseUrl}/projects/{ProjectIdentifier}/issues.csv?set_filter=1&c[]=id&c[]=subject&c[]=children_count&sort=children_count:desc' `
   -WebSession $s -UseBasicParsing
 
-$csv = $response.Content
+# 管理者の言語が日本語だと、Redmine は CSV を Shift_JIS で返す。UTF-8 として読めなければ Shift_JIS として読む
+$bytes = $response.RawContentStream.ToArray()
+try { $csv = (New-Object Text.UTF8Encoding($false, $true)).GetString($bytes) }
+catch { $csv = [Text.Encoding]::GetEncoding('shift_jis').GetString($bytes) }
 $lines = $csv -split "`n"
 # 1 行目はヘッダー、2 行目以降がデータ
 Write-Host "header: $($lines[0])"

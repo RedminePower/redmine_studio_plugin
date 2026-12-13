@@ -582,9 +582,12 @@ puts Project.where('identifier LIKE ?', 'jl-http-%').count
 
 **確認方法:**
 ```powershell
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=journals_list' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.StatusCode
 ```
 
@@ -596,9 +599,12 @@ $response.StatusCode
 
 **確認方法:**
 ```powershell
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=journals_list&f[]=issue_id&op[issue_id]==&v[issue_id][]={IssueId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'journals-list'
 ```
 
@@ -609,9 +615,12 @@ $response.Content -match 'journals-list'
 **確認方法:**
 ```powershell
 # [2-2] と同じリクエスト
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=journals_list&f[]=issue_id&op[issue_id]==&v[issue_id][]={IssueId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'class="jl-note"'
 $response.Content -match 'class="jl-author"'
 $response.Content -match 'class="jl-date"'
@@ -629,9 +638,12 @@ $response.Content -match 'class="jl-toggle"'
 
 **確認方法:**
 ```powershell
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=journals_list&f[]=issue_id&op[issue_id]==&v[issue_id][]={NoCommentId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'journals-list'
 ```
 
@@ -642,9 +654,12 @@ $response.Content -match 'journals-list'
 **確認方法:**
 ```powershell
 # [2-2] と同じリクエスト
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=journals_list&f[]=issue_id&op[issue_id]==&v[issue_id][]={IssueId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'journals_list block_column'
 ```
 
@@ -654,9 +669,12 @@ $response.Content -match 'journals_list block_column'
 
 **確認方法:**
 ```powershell
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'journals_list'
 ```
 
@@ -667,9 +685,12 @@ $response.Content -match 'journals_list'
 **確認方法:**
 ```powershell
 # [2-2] と同じリクエスト
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=journals_list&f[]=issue_id&op[issue_id]==&v[issue_id][]={IssueId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'href="[^"]*/issues/{IssueId}#note-'
 ```
 
@@ -680,9 +701,12 @@ $response.Content -match 'href="[^"]*/issues/{IssueId}#note-'
 **確認方法:**
 ```powershell
 # [2-2] と同じリクエスト
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=journals_list&f[]=issue_id&op[issue_id]==&v[issue_id][]={IssueId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'jl-author.*href="[^"]*/users/\d+"'
 ```
 
@@ -693,9 +717,12 @@ $response.Content -match 'jl-author.*href="[^"]*/users/\d+"'
 **確認方法:**
 ```powershell
 # [2-2] と同じリクエスト
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=journals_list&f[]=issue_id&op[issue_id]==&v[issue_id][]={IssueId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'jl-expand-btn'
 $response.Content -match 'jl-collapse-btn'
 $response.Content -match 'data-journal-id'
@@ -708,9 +735,12 @@ $response.Content -match 'data-journal-id'
 **確認方法:**
 ```powershell
 # [2-2] と同じリクエスト
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=journals_list&f[]=issue_id&op[issue_id]==&v[issue_id][]={IssueId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'data-sort-col'
 $response.Content -match 'data-sort-keys'
 ```
@@ -722,9 +752,12 @@ $response.Content -match 'data-sort-keys'
 **確認方法:**
 ```powershell
 # [2-2] と同じリクエスト
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=journals_list&f[]=issue_id&op[issue_id]==&v[issue_id][]={IssueId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'table\.journals-list'
 $response.Content -match 'jl-context-menu'
 $response.Content -match 'expandJournal'
@@ -738,9 +771,12 @@ $response.Content -match 'dblclick'
 **確認方法:**
 ```powershell
 # [2-2] と同じリクエスト
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=journals_list&f[]=issue_id&op[issue_id]==&v[issue_id][]={IssueId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'th.*jl-status.*jl-sortable'
 $response.Content -match 'td.*class="jl-status"'
 ```
@@ -754,9 +790,12 @@ $response.Content -match 'td.*class="jl-status"'
 **確認方法:**
 ```powershell
 # [2-2] と同じリクエスト
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=journals_list&f[]=issue_id&op[issue_id]==&v[issue_id][]={IssueId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'th.*jl-assigned-to.*jl-sortable'
 $response.Content -match 'jl-assigned-to.*href="[^"]*/users/\d+"'
 ```
