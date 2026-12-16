@@ -15,6 +15,9 @@ API to retrieve Redmine activity history. Returns issue state (status, assignee)
 | `user_id` | int | Yes | Target user ID |
 | `from` | date | Yes | Start date (YYYY-MM-DD) |
 | `to` | date | Yes | End date (YYYY-MM-DD, inclusive) |
+| `event_types` | string | No | When `all`, returns activities of every type except time entries (wiki edits, news, documents, files, forums, commits not linked to an issue, etc.), the same as Redmine's activity page filtered by user. When omitted, returns only issue creations and updates, and commits linked to an issue |
+
+Commits are linked to an issue using the links Redmine records between commits and issues (made by the "Referencing keywords" and "Fixing keywords" settings, or added on screen). A commit linked to several issues is returned once, linked to the issue mentioned first in the message (or the one with the smallest ID if none is mentioned). A commit is never linked to an issue the user cannot see.
 
 ## Response Format
 
@@ -113,12 +116,14 @@ Response:
 | Field | Type | Description |
 |-------|------|-------------|
 | `activity_datetime` | datetime | Activity timestamp |
-| `description` | string | Activity description (Journal → notes, Issue creation → description) |
-| `issue_id` | int | Issue ID |
-| `journal_id` | int/null | Journal ID (null for issue creation events) |
-| `issue` | object | Issue information restored to the activity timestamp |
-| `journal` | object/omitted | Journal details (omitted for issue creation events) |
-| `ticket_tree` | array | Parent issue hierarchy (root to leaf, each issue restored to the activity timestamp) |
+| `description` | string | Activity description (Journal → notes, Issue creation → description, commit → message after the first line, others → the description shown on Redmine's activity page) |
+| `issue_id` | int/null | Issue ID (null for activities not linked to an issue) |
+| `journal_id` | int/null | Journal ID (null for activities that are not issue updates, such as issue creations and commits) |
+| `issue` | object/omitted | Issue information restored to the activity timestamp (omitted for activities not linked to an issue) |
+| `journal` | object/omitted | Journal details (omitted for activities that are not issue updates) |
+| `ticket_tree` | array | Parent issue hierarchy (root to leaf, each issue restored to the activity timestamp; empty for activities not linked to an issue) |
+| `title` | string | Activity title (same as Redmine's activity page; for commits, "Revision ID: first line of the message") |
+| `event_type` | string | Activity type (Redmine's event_type, such as `issue`, `issue-edit`, `issue-note`, `issue-closed`, `changeset`, `wiki-page`) |
 
 ### issue
 
