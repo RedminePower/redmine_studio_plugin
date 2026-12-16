@@ -15,6 +15,9 @@ Redmine の活動履歴を取得する API。活動時点のチケット状態�
 | `user_id` | int | ○ | 対象ユーザーの ID |
 | `from` | date | ○ | 開始日（YYYY-MM-DD） |
 | `to` | date | ○ | 終了日（YYYY-MM-DD、inclusive） |
+| `event_types` | string | | `all` のとき、Redmine の活動画面で人を指定したときと同じく、作業時間を除くすべての種類の活動（Wiki の編集・ニュース・文書・ファイル・フォーラム・チケットに結び付かないコミットなど）を返す。省略時は、チケットの作成・更新と、チケットに結び付いたコミットだけを返す |
+
+コミットは、Redmine がコミットとチケットを結んだ記録（設定の「参照用キーワード」「修正用キーワード」で結ばれたもの、画面から結んだもの）でチケットに結び付ける。複数のチケットに結ばれたコミットは 1 件にし、メッセージの中で先に書かれたチケット（メッセージに番号が無ければ番号の小さいもの）に結び付ける。見えないチケットには結び付けない。
 
 ## レスポンス形式
 
@@ -113,12 +116,14 @@ GET /activity_infos.xml?user_id=1&from=2026-04-07&to=2026-04-10    → XML 形�
 | フィールド | 型 | 説明 |
 |-----------|-----|------|
 | `activity_datetime` | datetime | 活動時刻 |
-| `description` | string | 活動の説明文（Journal → notes、Issue 作成 → description） |
-| `issue_id` | int | チケット ID |
-| `journal_id` | int/null | Journal ID（チケット作成時は null） |
-| `issue` | object | 活動時点で復元済みのチケット情報 |
-| `journal` | object/省略 | Journal 詳細（チケット作成時は省略） |
-| `ticket_tree` | array | 親チケット階層（ルートから順、各チケットも活動時点の状態に復元済み） |
+| `description` | string | 活動の説明文（Journal → notes、Issue 作成 → description、コミット → メッセージの 2 行目以降、ほかは Redmine の活動画面の説明） |
+| `issue_id` | int/null | チケット ID（チケットに結び付かない活動では null） |
+| `journal_id` | int/null | Journal ID（チケット作成・コミットなど、チケットの更新でない活動では null） |
+| `issue` | object/省略 | 活動時点で復元済みのチケット情報（チケットに結び付かない活動では省略） |
+| `journal` | object/省略 | Journal 詳細（チケットの更新でない活動では省略） |
+| `ticket_tree` | array | 親チケット階層（ルートから順、各チケットも活動時点の状態に復元済み。チケットに結び付かない活動では空） |
+| `title` | string | 活動の題名（Redmine の活動画面と同じ。コミットは「リビジョン 番号: メッセージの 1 行目」） |
+| `event_type` | string | 活動の種類（`issue`・`issue-edit`・`issue-note`・`issue-closed`・`changeset`・`wiki-page` など。Redmine の event_type） |
 
 ### issue
 

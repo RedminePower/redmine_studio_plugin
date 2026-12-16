@@ -74,6 +74,10 @@ api.array :activity_infos, api_meta(meta) do
           end
         end
       end
+
+      # 活動の題名と種類（本体の活動画面と同じもの）。古いアプリが読み違えないよう、入れ子にしない値だけを最後に置く
+      api.title info[:title]
+      api.event_type info[:event_type]
     end
   end
 end

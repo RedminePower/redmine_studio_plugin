@@ -21,6 +21,7 @@ Activity Info API 機能のテスト仕様。活動履歴を JSON/XML API で取
 | user_id | int | ○ | 対象ユーザーの ID |
 | from | date | ○ | 開始日（YYYY-MM-DD） |
 | to | date | ○ | 終了日（YYYY-MM-DD、inclusive） |
+| event_types | string | | `all` のとき、作業時間を除くすべての種類の活動を返す（チケットに結び付かない活動も含む）。省略時は、チケットの活動と、チケットに結び付いたコミットだけを返す |
 
 ### レスポンス形式
 
@@ -104,12 +105,14 @@ API は JSON と XML の両方をサポートする。
 | フィールド | 型 | 説明 |
 |-----------|-----|------|
 | activity_datetime | datetime | 活動時刻 |
-| description | string | 活動の説明文（Journal → notes、Issue → description） |
-| issue_id | int | チケット ID |
+| description | string | 活動の説明文（Journal → notes、Issue → description、コミット → メッセージの 2 行目以降、ほかは本体の活動画面の説明） |
+| issue_id | int/null | チケット ID（チケットに結び付かない活動では null） |
 | journal_id | int/null | Journal ID（チケット作成時は null） |
-| issue | object | 活動時点で復元済みのチケット情報 |
-| journal | object/省略 | Journal 詳細（チケット作成時は省略） |
-| ticket_tree | array | 親チケット階層（ルートから順、各チケットも活動時点の状態） |
+| issue | object/省略 | 活動時点で復元済みのチケット情報（チケットに結び付かない活動では省略） |
+| journal | object/省略 | Journal 詳細（チケット作成・コミットなど、チケットの更新でない活動では省略） |
+| ticket_tree | array | 親チケット階層（ルートから順、各チケットも活動時点の状態）。チケットに結び付かない活動では空 |
+| title | string | 活動の題名（本体の活動画面と同じ。コミットは「リビジョン 番号: メッセージの 1 行目」） |
+| event_type | string | 活動の種類（本体の event_type。`issue`・`issue-edit`・`issue-note`・`issue-closed`・`changeset`・`wiki-page` など） |
 
 **issue（activity_info 内）:**
 
@@ -1263,6 +1266,336 @@ end
 
 ---
 
+### [1-23]〜[1-31] の共通コード
+
+[1-23]〜[1-31] は、Redmine の中で API を呼ぶ。各試験は、この共通コードのあとに試験の本体を続けて、1 つの `rails runner` で流す（流し方の注意は [1-14]〜[1-22] の共通コードと同じ）。
+
+試験のデータ: author が 2020-01-07 に、コミットを 7 つ（番号 9001〜9007。結び方はコードのコメント）と、Wiki の編集・ニュース・フォーラムの投稿・作業時間を 1 つずつ残す。コミットの後で、管理者が i1 のステータスを変える。API は、指定の無い試験では author 自身の API キーで呼ぶ。
+
+```ruby
+# [1-23]〜[1-31] の共通コード（各試験はこのあとに本体を続けて 1 つの rails runner で流す）
+admin = User.find(1)
+User.current = admin
+Project.where('identifier LIKE ?', 'aic-%').each(&:destroy)
+User.where('login LIKE ?', 'aic_%').each(&:destroy)
+Role.where('name LIKE ?', 'AIC_%').each(&:destroy)
+sfx = SecureRandom.hex(3)
+at = Time.utc(2020, 1, 7, 11)
+tracker = Tracker.first
+# 参照用キーワードは試験の間だけ試験用の aicref にする（環境の設定に左右されないように。終わったら戻す）
+saved_ref_keywords = Setting.commit_ref_keywords
+Setting.commit_ref_keywords = 'aicref'
+perms = [:view_issues, :add_issues, :edit_issues, :view_changesets, :browse_repository, :view_wiki_pages, :view_wiki_edits,
+         :edit_wiki_pages, :view_time_entries, :log_time, :view_news, :manage_news, :view_messages, :add_messages]
+role = Role.create!(name: "AIC_#{sfx}", permissions: perms, assignable: true)
+# コミットを見る権限だけが無い役割（チケットは見える）
+role_nocs = Role.create!(name: "AIC_NOCS_#{sfx}", permissions: perms - [:view_changesets, :browse_repository], assignable: true)
+mk_project = ->(name) {
+  pr = Project.new(name: "AIC_#{name}_#{sfx}", identifier: "aic-#{name}-#{sfx}", is_public: false)
+  pr.enabled_module_names = %w[issue_tracking repository wiki time_tracking news boards]
+  pr.trackers = [tracker]
+  pr.save!
+  pr
+}
+pr = mk_project.call('main')
+hidden_pr = mk_project.call('hidden')    # author が入っていない（チケットが見えない）プロジェクト
+mk_user = ->(name) {
+  u = User.new(login: "aic_#{name}_#{sfx}", firstname: 'AIC', lastname: name, mail: "aic_#{name}_#{sfx}@example.com", status: 1, language: 'en')
+  u.password = u.password_confirmation = 'password123'
+  u.save!
+  u
+}
+author = mk_user.call('author')
+viewer = mk_user.call('viewer')          # author の活動を見る人。コミットを見る権限だけが無い
+Member.create!(principal: author, project: pr, roles: [role])
+Member.create!(principal: viewer, project: pr, roles: [role_nocs])
+mk_issue = ->(project, name, parent = nil) {
+  i = Issue.new(project: project, tracker: tracker, subject: "AIC_#{name}_#{sfx}", author: admin,
+                status: IssueStatus.where(is_closed: false).order(:position).first, priority: IssuePriority.default || IssuePriority.active.first)
+  i.parent_issue_id = parent.id if parent
+  i.save!
+  i
+}
+parent = mk_issue.call(pr, 'parent')
+i1 = mk_issue.call(pr, 'one')
+i2 = mk_issue.call(pr, 'two', parent)
+hidden = mk_issue.call(hidden_pr, 'hidden')
+Issue.where(id: [parent.id, i1.id, i2.id, hidden.id]).update_all(created_on: Time.utc(2019, 12, 1), updated_on: Time.utc(2019, 12, 1))
+[parent, i1, i2, hidden].each(&:reload)
+s1 = i1.status
+s2 = IssueStatus.where(is_closed: false).where.not(id: s1.id).order(:position).first
+repo = Repository::Subversion.new(project: pr, url: "file:///tmp/aic-#{sfx}", identifier: "aic#{sfx}")
+repo.save!(validate: false)
+mk_cs = ->(rev, comments, minutes) {
+  cs = Changeset.create!(repository: repo, revision: rev.to_s, committer: author.login, comments: comments,
+                         committed_on: at + minutes.minutes, commit_date: (at + minutes.minutes).to_date)
+  Changeset.find(cs.id)
+}
+# 9001: 参照用キーワードで結ぶ／9002: キーワード無しで、画面から結んだ形（直接結ぶ）／9003: 2 つに結ぶ（i2 を先に書く）
+# 9004: 結び付かない／9005: 見えないチケットにだけ結ぶ／9006: 見えないチケットを先に書き、i1 も結ぶ
+# 9007: 番号を書かずに i2・i1 に結ぶ（「#i1 の後ろに 0」は i1 ではない）
+cs1 = mk_cs.call(9001, "AIC aicref ##{i1.id}", 0)
+cs2 = mk_cs.call(9002, "AIC no keyword", 10)
+cs2.issues << i2
+cs3 = mk_cs.call(9003, "AIC first line\nsecond aicref ##{i2.id} and aicref ##{i1.id}", 20)
+cs4 = mk_cs.call(9004, "AIC unrelated", 30)
+cs5 = mk_cs.call(9005, "AIC hidden", 40)
+cs5.issues << hidden
+cs6 = mk_cs.call(9006, "AIC aicref ##{hidden.id} aicref ##{i1.id}", 45)
+cs6.issues << hidden unless cs6.issues.reload.include?(hidden)    # 別のプロジェクトへの参照を許す設定なら、もう結ばれている
+cs7 = mk_cs.call(9007, "AIC see ##{i1.id}0", 47)
+cs7.issues << i2
+cs7.issues << i1
+# コミットの後に、管理者が i1 のステータスを変える（author の活動ではない）
+i1.reload.init_journal(admin, nil)
+i1.status = s2
+i1.save!
+i1.journals.order(:id).last.update_columns(created_on: at + 5.hours)
+# Wiki の編集・ニュース・フォーラムの投稿
+wiki = Wiki.create!(project: pr, start_page: 'Wiki')
+page = WikiPage.new(wiki: wiki, title: "AIC_#{sfx}")
+page.content = WikiContent.new(text: 'aic', author: author, comments: 'AIC wiki comment')
+page.save!
+WikiContentVersion.where(page_id: page.id).update_all(updated_on: at + 50.minutes)
+news = News.create!(project: pr, title: "AIC news #{sfx}", description: 'aic', author: author)
+News.where(id: news.id).update_all(created_on: at + 52.minutes)
+board = Board.create!(project: pr, name: "AIC board #{sfx}", description: 'aic')
+msg = Message.create!(board: board, subject: "AIC message #{sfx}", content: 'aic', author: author)
+Message.where(id: msg.id).update_all(created_on: at + 54.minutes)
+# 作業時間
+te = TimeEntry.create!(project: pr, issue: i2, user: author, author: author, hours: 1, spent_on: at.to_date,
+                       activity: TimeEntryActivity.first || TimeEntryActivity.create!(name: "AIC_#{sfx}"))
+TimeEntry.where(id: te.id).update_all(created_on: at + 60.minutes, updated_on: at + 60.minutes)
+cleanup = -> {
+  User.current = admin
+  Setting.commit_ref_keywords = saved_ref_keywords
+  [pr, hidden_pr].each { |p| Project.find_by(id: p.id)&.destroy }
+  [author, viewer].each { |u| u.destroy if User.exists?(u.id) }
+  [role, role_nocs].each { |r| r.destroy if Role.exists?(r.id) }
+}
+# 既定は author 自身の API キーで呼ぶ（見えるものだけが返ることを確かめるため）
+call = ->(extra = '', key = author.api_key, fmt = 'json') {
+  s = ActionDispatch::Integration::Session.new(Rails.application)
+  s.get "/activity_infos.#{fmt}?user_id=#{author.id}&from=2020-01-07&to=2020-01-07#{extra}",
+        headers: { 'X-Redmine-API-Key' => key }
+  [s.response.status, fmt == 'json' ? JSON.parse(s.response.body) : s.response.body]
+}
+# リビジョンの番号でコミットの活動を探す
+by_rev = ->(infos, rev) { infos.select { |a| a['event_type'] == 'changeset' && a['title'].to_s.include?(" #{rev}") } }
+```
+
+---
+
+### [1-23] コミットは、Redmine が結んだチケットの活動として、コミットした時点の状態で返す（メッセージに参照用キーワードが無くても）
+
+**確認方法:**（共通コードのあとに続ける）
+```ruby
+begin
+  status, j = call.call
+  a = by_rev.call(j['activity_infos'], 9001)
+  b = by_rev.call(j['activity_infos'], 9002)
+  ok = status == 200 && a.size == 1 && a[0]['issue_id'] == i1.id && a[0]['journal_id'].nil? && !a[0].key?('journal') &&
+       a[0]['issue']['id'] == i1.id && a[0]['issue']['status']['id'] == s1.id && a[0]['ticket_tree'].map { |x| x['id'] } == [i1.id] &&
+       Time.parse(a[0]['activity_datetime']) == at && a[0]['description'] == '' && a[0]['title'].include?("AIC aicref ##{i1.id}") &&
+       b.size == 1 && b[0]['issue_id'] == i2.id && b[0]['ticket_tree'].map { |x| x['id'] } == [parent.id, i2.id]
+  puts ok ? 'PASS' : "FAIL: a=#{a} b=#{b}"
+ensure
+  cleanup.call
+end
+```
+
+**期待結果:**
+- `PASS`（参照用キーワードで結んだ 9001 は i1 の活動として、キーワード無しで Redmine の記録だけで結んだ 9002 は i2 の活動として、1 件ずつ返る。i1 のステータスは、コミットの後で変えた値ではなく、コミットした時点の値。9002 の `ticket_tree` は親 → i2 の順。`journal_id` は null、`journal` は省略、`activity_datetime` はコミットの日時、`description` はメッセージの 2 行目以降（1 行のコミットでは空）、`title` はコミットの題名）
+
+---
+
+### [1-24] チケットに結び付かないコミットは、既定では返さず、`event_types=all` のときはチケット無しで返す
+
+**確認方法:**（共通コードのあとに続ける）
+```ruby
+begin
+  _, j = call.call
+  _, j_upper = call.call('&event_types=ALL')
+  status, j2 = call.call('&event_types=all')
+  n = by_rev.call(j2['activity_infos'], 9004)
+  ok = by_rev.call(j['activity_infos'], 9004).empty? && by_rev.call(j_upper['activity_infos'], 9004).empty? &&
+       status == 200 && n.size == 1 && n[0]['issue_id'].nil? && !n[0].key?('issue') && n[0]['ticket_tree'] == [] && n[0]['title'].include?('AIC unrelated')
+  puts ok ? 'PASS' : "FAIL: default=#{by_rev.call(j['activity_infos'], 9004)} all=#{n}"
+ensure
+  cleanup.call
+end
+```
+
+**期待結果:**
+- `PASS`（既定でも、`all` 以外の値（`ALL`）でも返らない。`event_types=all` では `issue_id` が null、`issue` は省略、`ticket_tree` は空で、`title` にメッセージが入って返る）
+
+---
+
+### [1-25] 複数のチケットに結ばれたコミットは 1 件にし、メッセージの中で先に書かれたチケット（無ければ番号の小さいもの）に結ぶ
+
+**確認方法:**（共通コードのあとに続ける）
+```ruby
+begin
+  _, j = call.call
+  m = by_rev.call(j['activity_infos'], 9003)
+  n = by_rev.call(j['activity_infos'], 9007)
+  ok = m.size == 1 && m[0]['issue_id'] == i2.id && m[0]['description'] == "second aicref ##{i2.id} and aicref ##{i1.id}" &&
+       n.size == 1 && n[0]['issue_id'] == i1.id
+  puts ok ? 'PASS' : "FAIL: 9003=#{m} 9007=#{n}"
+ensure
+  cleanup.call
+end
+```
+
+**期待結果:**
+- `PASS`（i2・i1 の順に書かれた 9003 は、番号の小さい i1 ではなく i2 の活動として 1 件だけ返る。番号を書かずに i2・i1 に結んだ 9007 は、番号の小さい i1 の活動として返る（メッセージの「#i1 の後ろに 0」は i1 と見なさない））
+
+---
+
+### [1-26] 見えないチケットには結び付けず、その番号を出さない（見えるかは API を呼んだ人で決まる）
+
+**確認方法:**（共通コードのあとに続ける）
+```ruby
+begin
+  _, j = call.call
+  _, j2 = call.call('&event_types=all')
+  _, ja = call.call('', admin.api_key)
+  h = by_rev.call(j2['activity_infos'], 9005)
+  f = by_rev.call(j['activity_infos'], 9006)
+  ha = by_rev.call(ja['activity_infos'], 9005)
+  ok = by_rev.call(j['activity_infos'], 9005).empty? && h.size == 1 && h[0]['issue_id'].nil? &&
+       f.size == 1 && f[0]['issue_id'] == i1.id &&
+       !j.to_json.include?("\"issue_id\":#{hidden.id}") && !j2.to_json.include?("\"issue_id\":#{hidden.id}") &&
+       ha.size == 1 && ha[0]['issue_id'] == hidden.id
+  puts ok ? 'PASS' : "FAIL: default=#{by_rev.call(j['activity_infos'], 9005)} all=#{h} 9006=#{f} admin=#{ha}"
+ensure
+  cleanup.call
+end
+```
+
+**期待結果:**
+- `PASS`（見えないチケットにだけ結んだ 9005 は、既定では返らず、`event_types=all` ではチケット無しで返る。見えないチケットを先に書いた 9006 は、見える i1 の活動として返る。author のキーではどこにも見えないチケットの番号が出ない。管理者のキーで呼ぶと、9005 はそのチケットの活動として返る）
+
+---
+
+### [1-27] 既定ではチケットに結び付いた活動だけを返し、`event_types=all` では Wiki の編集・ニュース・フォーラムの投稿も返す
+
+**確認方法:**（共通コードのあとに続ける）
+```ruby
+begin
+  _, j = call.call
+  _, j2 = call.call('&event_types=all')
+  infos = j['activity_infos']
+  types = j2['activity_infos'].map { |x| x['event_type'] }
+  w = j2['activity_infos'].select { |x| x['event_type'] == 'wiki-page' }
+  ok = infos.map { |x| x['event_type'] }.uniq == ['changeset'] && infos.size == 5 && infos.all? { |x| x['issue_id'] && x['issue'] } &&
+       w.size == 1 && w[0]['issue_id'].nil? && w[0]['title'].include?("AIC_#{sfx}") && w[0]['description'] == 'AIC wiki comment' &&
+       types.include?('news') && types.include?('message')
+  puts ok ? 'PASS' : "FAIL: default=#{infos.map { |x| [x['event_type'], x['title']] }} all=#{types}"
+ensure
+  cleanup.call
+end
+```
+
+**期待結果:**
+- `PASS`（既定では、チケットに結び付いたコミット 5 件だけで、どれにも `issue_id`・`issue` がある。`event_types=all` では Wiki の編集（題名にページ名、`description` に編集のコメント）・ニュース・フォーラムの投稿も返る）
+
+---
+
+### [1-28] `event_types=all` でも作業時間は返さず、種類が混ざっても新しい順に並ぶ
+
+**確認方法:**（共通コードのあとに続ける）
+```ruby
+begin
+  _, j2 = call.call('&event_types=all')
+  all = j2['activity_infos']
+  times = all.map { |x| Time.parse(x['activity_datetime']) }
+  ok = all.none? { |x| x['event_type'].to_s.start_with?('time-entry') } && all.size == 10 && times == times.sort.reverse
+  puts ok ? 'PASS' : "FAIL: #{all.map { |x| [x['event_type'], x['activity_datetime']] }}"
+ensure
+  cleanup.call
+end
+```
+
+**期待結果:**
+- `PASS`（コミット 7 件・Wiki の編集・ニュース・フォーラムの投稿の 10 件で、作業時間は入らない。活動の日時の新しい順）
+
+---
+
+### [1-29] XML でも、題名と種類を、今までの項目の後ろに置いて返す
+
+**確認方法:**（共通コードのあとに続ける）
+```ruby
+begin
+  status, body = call.call('&event_types=all', author.api_key, 'xml')
+  x = Nokogiri::XML(body)
+  items = x.xpath('//activity_infos/activity_info')
+  linked = items.find { |i| i.at_xpath('issue_id').text == i1.id.to_s }
+  none = items.find { |i| i.at_xpath('event_type').text == 'wiki-page' }
+  names = linked.element_children.map(&:name)
+  ok = status == 200 && items.size == 10 && items.all? { |i| i.at_xpath('title') && i.at_xpath('event_type') } &&
+       names.last(2) == %w[title event_type] && names.index('ticket_tree') < names.index('title') &&
+       none.at_xpath('issue').nil? && none.at_xpath('ticket_tree').element_children.empty?
+  puts ok ? 'PASS' : "FAIL: status=#{status} names=#{names} body=#{body[0, 300]}"
+ensure
+  cleanup.call
+end
+```
+
+**期待結果:**
+- `PASS`（10 件のどれにも `title`・`event_type` があり、この 2 つは最後（`ticket_tree` の後ろ）に並ぶ。チケット無しの活動には `issue` が無く、`ticket_tree` は空）
+
+---
+
+### [1-30] コミットを見る権限の無い人が呼ぶと、チケットが見えてもコミットは返さない
+
+**確認方法:**（共通コードのあとに続ける）
+```ruby
+begin
+  status, j = call.call('', viewer.api_key)
+  status2, j2 = call.call('&event_types=all', viewer.api_key)
+  ok = status == 200 && j['activity_infos'].empty? && status2 == 200 && j2['activity_infos'].none? { |x| x['event_type'] == 'changeset' }
+  puts ok ? 'PASS' : "FAIL: status=#{status} default=#{j['activity_infos'].map { |x| x['title'] }} all=#{j2['activity_infos'].map { |x| x['title'] }}"
+ensure
+  cleanup.call
+end
+```
+
+**期待結果:**
+- `PASS`（既定では空の一覧で 200。`event_types=all` でもコミットは入らない）
+
+---
+
+### [1-31] チケット以外の Journal（ほかのプラグインが活動に足したもの）は、同じ番号のチケットがあっても返さない
+
+**確認方法:**（共通コードのあとに続ける。ほかのプラグインを入れずに確かめるため、組み立ての処理を直接呼ぶ）
+```ruby
+begin
+  i1.reload
+  real = i1.journals.order(:id).last
+  # 作るときに journalized を渡すと、Redmine 5.0 は相手の項目を読みに行くので、作った後で種類と番号を入れる
+  fake = Journal.new(user: author, notes: 'AIC other plugin', created_on: at)
+  fake.journalized_type = 'Project'
+  fake.journalized_id = i1.id
+  jbi = { i1.id => i1.journals.to_a }
+  build = ->(event, extra) {
+    ctl = ActivityInfosController.new
+    ctl.params = ActionController::Parameters.new(extra)
+    ctl.send(:build_activity_info, event, jbi, { i1.id => i1 }, {}, IssueStatus.all.index_by(&:id), Principal.all.index_by(&:id))
+  }
+  r_real = build.call(real, {})
+  ok = build.call(fake, {}).nil? && build.call(fake, { event_types: 'all' }).nil? && r_real && r_real[:issue_id] == i1.id
+  puts ok ? 'PASS' : "FAIL: real=#{r_real.inspect[0, 200]}"
+ensure
+  cleanup.call
+end
+```
+
+**期待結果:**
+- `PASS`（チケット以外の Journal は、既定でも `event_types=all` でも返さない。同じ番号の i1 の本物の Journal は、i1 の活動として組み立てる）
+
+---
+
 ## 2. HTTP テスト
 
 **実行方法:**
@@ -1645,6 +1978,20 @@ $json.StatusCode -eq 200 -and $xml.StatusCode -eq 200 -and $json.Content -notmat
 
 **期待結果:**
 - `True`（JSON にも XML にも `skipped_count`・`skipped_errors` が無い）
+
+---
+
+### [2-21] どの活動にも題名（title）と種類（event_type）が含まれる
+
+**確認方法:**
+```powershell
+$response = Invoke-RestMethod -Uri '{BaseUrl}/activity_infos.json?user_id={AuthorId}&from=2020-01-07&to=2020-01-07' -Headers @{'X-Redmine-API-Key'='{ApiKey}'}
+$infos = @($response.activity_infos)
+$infos.Count -eq 4 -and @($infos | Where-Object { [string]::IsNullOrEmpty($_.title) -or [string]::IsNullOrEmpty($_.event_type) }).Count -eq 0 -and @($infos | Where-Object { $_.event_type -eq 'issue' }).Count -eq 3
+```
+
+**期待結果:**
+- `True`（4 件のどれにも `title`・`event_type` があり、チケットの作成 3 件の `event_type` は `issue`）
 
 ---
 
