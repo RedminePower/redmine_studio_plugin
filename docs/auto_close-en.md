@@ -71,7 +71,7 @@ You can create, edit, and delete rules from "Auto close" in the administration m
 | Add a note | The comment to add when the action is executed |
 | Also add to the parent task | Also add the comment to the parent issue |
 
-> **Note:** At least one of "Change status", "Change assignee", or "Add a note" must be configured.
+> **Note:** At least one of "Change status", "Change assignee", "Assignee from custom field", or "Add a note" must be configured.
 
 #### Settings specific to overdue trigger
 
