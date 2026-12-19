@@ -2,3 +2,5 @@ ja:
   error_email_not_found: "このユーザーのメールアドレスは取得できません。"
   error_email_hidden: "このユーザーはメールアドレスを公開していないため、Teams チャットを開けません。"
   error_communication_failed: "ユーザーのメールアドレスの取得を試みましたが、サーバーとの通信に失敗しました。"
+  project_module_teams_button: "Teams ボタン"
+  permission_teams_button: "Teams ボタン"

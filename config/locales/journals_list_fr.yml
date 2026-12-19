@@ -7,3 +7,5 @@ fr:
   label_journals_list_hide_detail: Masquer les détails
   label_journals_list_show_all: Afficher tous les détails
   label_journals_list_hide_all: Masquer tous les détails
+  label_journals_list_load_failed: Échec du chargement.
+  label_journals_list_not_found: Introuvable.

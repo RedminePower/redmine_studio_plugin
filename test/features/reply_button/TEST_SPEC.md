@@ -58,7 +58,7 @@ foreach ($plugin in $conflictingPlugins) {
 
 ### フェーズ 2: Runner テスト
 
-1. [1-1] ～ [1-4] を実行
+1. [1-1] ～ [1-5] を実行
 
 ### フェーズ 3: HTTP テスト
 
@@ -178,6 +178,30 @@ end
 
 **期待結果:**
 - `PASS`（モジュール `reply_button` が登録されていて、元プラグインの記録を持つプロジェクトで有効として読まれる）
+
+---
+
+### [1-5] モジュール名・権限名が 4 つの言語で出る
+
+プロジェクトの設定（モジュール）とロール（権限）に出る名前を、本体と同じ探し方（`l_or_humanize`）で、言語ごとに読む。
+権限は何も制限しない置き物なので、名前はモジュールと同じにする。
+
+**確認方法:**
+```ruby
+# Object 全体に include すると、同じ実行の中の画面の描き方（l）まで変わるので、この試験の中だけで使う
+i18n = Object.new.extend(Redmine::I18n)
+expected = { ja: '返答ボタン', en: 'Reply button', de: 'Schaltfläche "Antworten"', fr: 'Bouton "Répondre"' }
+ok = expected.all? do |loc, name|
+  I18n.with_locale(loc) do
+    i18n.l_or_humanize('reply_button', prefix: 'project_module_') == name &&
+      i18n.l_or_humanize('reply_button', prefix: 'permission_') == name
+  end
+end
+puts ok ? 'PASS' : 'FAIL'
+```
+
+**期待結果:**
+- `PASS`（モジュール名・権限名とも、ja「返答ボタン」・en「Reply button」・de「Schaltfläche "Antworten"」・fr「Bouton "Répondre"」）
 
 ---
 

@@ -523,6 +523,29 @@ end
 - `locked_no_link: true`（管理者以外には、書いた人の列はロック中のユーザーの名前だけで、リンクなし）
 - `locked_admin_link: true`（管理者には、ロック中のユーザーもユーザーのページへのリンク）
 
+
+### [1-18] 読み込み中・失敗・見つからないときの文が、表示の言語で出る
+
+一覧の表に付ける JavaScript を言語ごとに描き、3 つの文がその言語で入っていて、英語の決まった文が残っていないことを確かめる。
+読み込み中は本体の文言（`label_loading`）、ほかの 2 つはプラグインの文言を使う。
+
+**確認方法:**
+```ruby
+expected = {
+  ja: ['ロード中...', '読み込めませんでした。', '見つかりません。'],
+  en: ['Loading...', 'Failed to load.', 'Not found.'],
+  de: ['Lade...', 'Laden fehlgeschlagen.', 'Nicht gefunden.'],
+  fr: ['Chargement...', 'Échec du chargement.', 'Introuvable.']
+}
+expected.each do |loc, texts|
+  js = I18n.with_locale(loc) { IssuesController.renderer.render(inline: '<%= journals_list_css_and_js %>') }
+  english_left = loc != :en && ['Loading...', 'Failed to load.', 'Not found.'].any? { |s| js.include?(s) }
+  puts "#{loc}: #{texts.all? { |s| js.include?(s) } && !english_left}"
+end
+```
+
+**期待結果:** `ja: true`・`en: true`・`de: true`・`fr: true`
+
 ---
 
 ## 2. HTTP テスト
