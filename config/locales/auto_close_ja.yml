@@ -45,6 +45,12 @@ ja:
   error_set_one_or_more_actions: "いずれか一つ以上のアクションを設定してください。"
   error_expired_requires_condition: "期限切れトリガーでは、少なくとも1つの条件（プロジェクト、トラッカー、ステータス、題名パターン、カスタムフィールド）を設定してください。"
   activerecord:
+    errors:
+      models:
+        auto_close:
+          attributes:
+            max_issues_per_run:
+              not_an_integer: "は整数で入力してください"
     attributes:
       auto_close:
         title: "タイトル"

@@ -9,6 +9,7 @@ de:
   di_text_title_info: "Geben Sie einen leicht erkennbaren Namen ein."
   di_text_project_info: "Wählen Sie die Projekte aus, für die dies gilt."
   di_text_calculate_status_info: "Wählen Sie die Status aus, bei denen Beginn und Abgabedatum des übergeordneten Tickets weiterhin von den untergeordneten Tickets abgeleitet werden."
+  di_error_select_one_or_more_projects: "Wählen Sie mindestens ein Projekt aus."
   activerecord:
     attributes:
       date_independent:

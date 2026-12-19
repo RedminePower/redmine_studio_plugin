@@ -74,7 +74,8 @@ class DateIndependent < ActiveRecord::Base
 
     # プロジェクト情報は必須
     if project_ids.empty? && project_pattern.blank?
-      errors.add(:project_ids, :invalid)
+      # 未入力なので「不正な値」ではなく、選ぶよう案内する文をルール全体の誤りとして出す
+      errors.add(:base, I18n.t(:di_error_select_one_or_more_projects))
     end
 
     # プロジェクトパターンが設定されていた場合
