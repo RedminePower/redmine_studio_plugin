@@ -364,7 +364,9 @@ cf = IssueCustomField.find_by(name: 'AutoClose_UserField')
 # アクションなし
 ac = AutoClose.new(title: 'Test')
 puts ac.valid? # false
-puts ac.errors[:action_assigned_to_custom_field].any? # true
+puts ac.errors[:base] == [I18n.t(:error_set_one_or_more_actions)] # true
+puts((ac.errors.attribute_names - [:base]).empty?) # true
+puts ac.errors.full_messages.size # 1
 
 # 「親チケットにも追加」だけ
 ac = AutoClose.new(title: 'Test', is_action_comment_parent: true)
@@ -381,7 +383,7 @@ puts ac.valid? # true
 
 **期待結果:**
 - アクションなし・「親チケットにも追加」だけの場合はバリデーションエラー（「いずれか一つ以上のアクションを設定してください。」）
-- アクションなしの場合、「カスタムフィールドで指定」にもエラーが付く
+- アクションなしの場合、エラーはルール全体（`:base`）に 1 つだけ付き、アクションの各欄には付かない（画面のエラーは 1 行だけ出る）
 - 「カスタムフィールドで指定」だけ・「コメントを追加」だけの場合は有効
 
 ---
