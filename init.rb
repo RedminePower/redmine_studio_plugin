@@ -55,12 +55,14 @@ else
 
     # Reply Button module (same name as original plugin for settings inheritance)
     project_module :reply_button do
-      permission :reply_button, :reply_button => [:index]
+      # Only registers the module. Nothing checks it, so keep it public (hidden from roles)
+      permission :reply_button, { :reply_button => [:index] }, :public => true
     end
 
     # Teams Button module (same name as original plugin for settings inheritance)
     project_module :teams_button do
-      permission :teams_button, :teams_button => [:index]
+      # Only registers the module. Nothing checks it, so keep it public (hidden from roles)
+      permission :teams_button, { :teams_button => [:index] }, :public => true
     end
 
     # Auto Close - admin menu

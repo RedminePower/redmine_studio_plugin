@@ -13,6 +13,7 @@ redmine_studio_plugin の Teams Button 機能のテスト仕様。チケット�
 | エンドポイント | `GET /teams_button/user_email/:id` |
 | フッククラス | `RedmineStudioPlugin::TeamsButton::Hooks` |
 | プロジェクトモジュール | `:teams_button` |
+| 権限 | `:teams_button`（公開の権限。何も制限しない） |
 | ビューパーシャル | `issues/teams_button/_teams_button.html.erb` |
 | 競合プラグイン | `redmine_teams_button`（plugins/ 直下に init.rb があれば競合） |
 
@@ -59,7 +60,7 @@ foreach ($plugin in $conflictingPlugins) {
 
 ### フェーズ 2: Runner テスト
 
-1. [1-1] ～ [1-5] を実行
+1. [1-1] ～ [1-6] を実行
 
 ### フェーズ 3: HTTP テスト
 
@@ -158,7 +159,7 @@ puts hooks.any? { |h| h.is_a?(RedmineStudioPlugin::TeamsButton::Hooks) }
 
 ### [1-5] モジュール名・権限名が 4 つの言語で出る
 
-プロジェクトの設定（モジュール）とロール（権限）に出る名前を、本体と同じ探し方（`l_or_humanize`）で、言語ごとに読む。
+プロジェクトの設定に出るモジュール名と、権限名（6.1 以降は OAuth のアプリの画面に、チェック済み・変えられない形で出る）を、本体と同じ探し方（`l_or_humanize`）で、言語ごとに読む。
 権限は何も制限しない置き物なので、名前はモジュールと同じにする。
 
 **確認方法:**
@@ -176,6 +177,24 @@ puts ok
 ```
 
 **期待結果:** `true` が出力される（モジュール名・権限名とも、ja「Teams ボタン」・en「Teams button」・de「Teams-Schaltfläche」・fr「Bouton Teams」）
+
+---
+
+### [1-6] 権限がロールの画面に出ない
+
+権限は何も制限しない置き物なので、本体の「公開の権限」にして、ロールの権限の画面に出さない。
+ボタンの出方はモジュールの有効・無効だけで決まるので、モジュールはプロジェクトの設定に残る。
+
+**確認方法:**
+```ruby
+perms = Redmine::AccessControl.permissions.select { |p| p.project_module == :teams_button }
+ok = perms.any? && perms.all?(&:public?) &&
+  (Role.new.setable_permissions & perms).empty? &&
+  Redmine::AccessControl.available_project_modules.include?(:teams_button)
+puts ok
+```
+
+**期待結果:** `true` が出力される（Teams ボタンの権限が公開の権限で、ロールに付けられる権限に入らず、モジュールは残る）
 
 ---
 
