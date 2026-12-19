@@ -59,7 +59,7 @@ foreach ($plugin in $conflictingPlugins) {
 
 ### フェーズ 2: Runner テスト
 
-1. [1-1] ～ [1-4] を実行
+1. [1-1] ～ [1-5] を実行
 
 ### フェーズ 3: HTTP テスト
 
@@ -154,6 +154,28 @@ puts hooks.any? { |h| h.is_a?(RedmineStudioPlugin::TeamsButton::Hooks) }
 ```
 
 **期待結果:** `true` が出力される
+
+
+### [1-5] モジュール名・権限名が 4 つの言語で出る
+
+プロジェクトの設定（モジュール）とロール（権限）に出る名前を、本体と同じ探し方（`l_or_humanize`）で、言語ごとに読む。
+権限は何も制限しない置き物なので、名前はモジュールと同じにする。
+
+**確認方法:**
+```ruby
+# Object 全体に include すると、同じ実行の中の画面の描き方（l）まで変わるので、この試験の中だけで使う
+i18n = Object.new.extend(Redmine::I18n)
+expected = { ja: 'Teams ボタン', en: 'Teams button', de: 'Teams-Schaltfläche', fr: 'Bouton Teams' }
+ok = expected.all? do |loc, name|
+  I18n.with_locale(loc) do
+    i18n.l_or_humanize('teams_button', prefix: 'project_module_') == name &&
+      i18n.l_or_humanize('teams_button', prefix: 'permission_') == name
+  end
+end
+puts ok
+```
+
+**期待結果:** `true` が出力される（モジュール名・権限名とも、ja「Teams ボタン」・en「Teams button」・de「Teams-Schaltfläche」・fr「Bouton Teams」）
 
 ---
 
@@ -301,7 +323,7 @@ try {
 
 **プロジェクト:**
 
-| 識別子 | 名前 | Teams button モジュール |
+| 識別子 | 名前 | Teams ボタン モジュール |
 |--------|------|------------------------|
 | teams-test | Teams Button テスト | 有効 |
 | teams-disabled | Teams Button 無効 | 無効 |

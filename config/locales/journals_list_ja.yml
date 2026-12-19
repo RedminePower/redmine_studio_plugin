@@ -7,3 +7,5 @@ ja:
   label_journals_list_hide_detail: 詳細を隠す
   label_journals_list_show_all: すべての詳細を表示
   label_journals_list_hide_all: すべての詳細を隠す
+  label_journals_list_load_failed: 読み込めませんでした。
+  label_journals_list_not_found: 見つかりません。
