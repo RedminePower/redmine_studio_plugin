@@ -594,12 +594,16 @@ puts di.errors[:title].present?
 ```ruby
 di = DateIndependent.new(title: 'Test', project_ids: [])
 puts di.valid?
-puts di.errors[:project_ids].present?
+puts di.errors[:base] == [I18n.t(:di_error_select_one_or_more_projects)]
+puts di.errors[:project_ids].empty?
+puts di.errors.full_messages.size
 ```
 
 **期待結果:**
 - `false` が出力される（無効）
-- `true` が出力される（プロジェクトエラーあり）
+- `true` が出力される（ルール全体のエラーとして「対象プロジェクトを1つ以上選択してください。」が 1 つだけ付く）
+- `true` が出力される（「不正な値」の欄のエラーは付かない）
+- `1` が出力される（画面のエラーは 1 行だけ）
 
 ---
 
@@ -673,7 +677,7 @@ $err = { param($r) ([regex]::Match($r.Content, "(?s)<div id=[`"']errorExplanatio
 
 **期待結果:**
 - どちらもステータス 200（500 にならない）
-- レスポンスにバリデーションエラー（create はタイトル必須と対象プロジェクト必須、update は対象プロジェクト必須）が表示される
+- レスポンスにバリデーションエラー（create はタイトル必須と対象プロジェクト必須、update は対象プロジェクト必須）が表示される。対象プロジェクト必須は「対象プロジェクトを1つ以上選択してください。」（訳のキー `di_error_select_one_or_more_projects`。admin の表示の言語の文）
 
 ### 確認可能な項目（参考・未実施）
 

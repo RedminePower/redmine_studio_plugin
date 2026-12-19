@@ -165,7 +165,7 @@ class AutoClose < ActiveRecord::Base
     # トリガー種類が、期限切れの場合
     # アクションユーザーが設定されていなければいけない
     if is_trigger_expired? && action_user.blank?
-      errors.add(:action_user, :invalid)
+      errors.add(:action_user, :blank)
     end
 
     # トリガー種類が、期限切れの場合

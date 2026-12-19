@@ -9,6 +9,7 @@ fr:
   di_text_title_info: "Saisissez un nom facile à reconnaître."
   di_text_project_info: "Sélectionnez les projets concernés."
   di_text_calculate_status_info: "Sélectionnez les statuts pour lesquels les dates de la tâche parente restent calculées à partir des sous-tâches."
+  di_error_select_one_or_more_projects: "Sélectionnez au moins un projet."
   activerecord:
     attributes:
       date_independent:

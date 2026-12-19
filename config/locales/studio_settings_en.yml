@@ -14,7 +14,7 @@ en:
               too_many:
                 one: "can have at most 1 project"
                 other: "can have at most %{count} projects"
-              project_not_found: "contains projects that do not exist: %{ids}"
+              project_not_found: "contain projects that do not exist: %{ids}"
         studio_setting_assignment:
           attributes:
             user_id:

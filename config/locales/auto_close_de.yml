@@ -45,6 +45,12 @@ de:
   error_set_one_or_more_actions: "Legen Sie mindestens eine Aktion fest."
   error_expired_requires_condition: "Legen Sie für den Auslöser \"Abgabedatum überschritten\" mindestens eine Bedingung fest (Projekt, Tracker, Status, Muster für das Thema oder benutzerdefiniertes Feld)."
   activerecord:
+    errors:
+      models:
+        auto_close:
+          attributes:
+            max_issues_per_run:
+              not_an_integer: "muss ganzzahlig sein"
     attributes:
       auto_close:
         title: "Titel"

@@ -644,16 +644,18 @@ puts ac.valid? # true
 ac.action_user = nil
 puts ac.valid? # false
 puts ac.errors[:action_user].any? # true
+puts ac.errors.added?(:action_user, :blank) # true（未入力の文。「不正な値」ではない）
 
 # 空文字の場合
 ac.action_user = ''
 puts ac.valid? # false
 puts ac.errors[:action_user].any? # true
+puts ac.errors.added?(:action_user, :blank) # true
 ```
 
 **期待結果:**
 - 作った直後は action_user が assignee になり、有効
-- action_user を nil・空文字にすると、action_user のバリデーションエラーが発生する
+- action_user を nil・空文字にすると、action_user に未入力のエラー（`:blank`。日本語なら「実行ユーザー を入力してください」）が発生する
 
 #### [2-E-2a] max_issues_per_run のバリデーション
 
@@ -679,6 +681,16 @@ puts ac.valid? # false
 ac.max_issues_per_run = 1.5
 puts ac.valid? # false
 
+# 小数の場合の文が、どの言語でもその言語の文になる（英語が混ざらない）
+# 訳の確認が目的なので、言語を決めて確かめる
+expected = {
+  ja: '一度に処理する最大件数 は整数で入力してください',
+  en: 'Max issues per run must be an integer',
+  de: 'Höchstzahl der Tickets pro Durchlauf muss ganzzahlig sein',
+  fr: 'Nombre maximal de demandes par exécution doit être un nombre entier',
+}
+puts(expected.all? { |l, m| I18n.with_locale(l) { ac.valid?; ac.errors.full_messages == [m] } }) # true
+
 # 正の整数の場合
 ac.max_issues_per_run = 1
 puts ac.valid? # true
@@ -687,6 +699,7 @@ puts ac.valid? # true
 **期待結果:**
 - nil の場合はデフォルト値（50）が適用され有効
 - 0、負の数、小数の場合はバリデーションエラー
+- 小数の場合の文は、4 言語ともその言語の文になる（`true`）
 - 正の整数の場合は有効
 
 #### [2-E-3] 期限切れチケットの検出

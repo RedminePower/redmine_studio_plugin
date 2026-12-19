@@ -45,6 +45,12 @@ fr:
   error_set_one_or_more_actions: "Définissez au moins une action."
   error_expired_requires_condition: "Pour le déclencheur \"Échéance dépassée\", définissez au moins une condition (projet, tracker, statut, motif du sujet ou champ personnalisé)."
   activerecord:
+    errors:
+      models:
+        auto_close:
+          attributes:
+            max_issues_per_run:
+              not_an_integer: "doit être un nombre entier"
     attributes:
       auto_close:
         title: "Titre"

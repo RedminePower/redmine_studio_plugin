@@ -9,6 +9,7 @@ ja:
   di_text_title_info: "管理する上でわかりやすい名前を入力してください。"
   di_text_project_info: "適用するプロジェクトを指定してください。"
   di_text_calculate_status_info: "本設定を適用せずに連動を行うステータスを指定してください。"
+  di_error_select_one_or_more_projects: "対象プロジェクトを1つ以上選択してください。"
   activerecord:
     attributes:
       date_independent:

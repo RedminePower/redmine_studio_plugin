@@ -2491,7 +2491,7 @@ begin
   r0 = s.update_with_history({}, owner, readable_project_ids: [secret.id])
   m0 = I18n.with_locale(:en) { s.errors.full_messages }
   s.reload
-  puts r0 == :invalid && m0 == ["Readable projects contains projects that do not exist: #{secret.id}"]
+  puts r0 == :invalid && m0 == ["Readable projects contain projects that do not exist: #{secret.id}"]
   puts rp_ids.call(s) == [secret.id] && s.version == v0
 
   # 見えない・無いプロジェクトを新しく足すと断る（同じメッセージ）。何も変わらない
@@ -2503,8 +2503,8 @@ begin
   r2 = s2.update_with_history({}, owner, readable_project_ids: [share.id, 999_999])
   m2 = I18n.with_locale(:en) { s2.errors.full_messages }
   s2.reload
-  puts r1 == :invalid && m1 == ["Readable projects contains projects that do not exist: #{secret.id}"]
-  puts r2 == :invalid && m2 == ['Readable projects contains projects that do not exist: 999999']
+  puts r1 == :invalid && m1 == ["Readable projects contain projects that do not exist: #{secret.id}"]
+  puts r2 == :invalid && m2 == ['Readable projects contain projects that do not exist: 999999']
   puts rp_ids.call(s2) == [share.id] && s2.version == v
 
   # projects 以外にすると、見えないものも含めて一覧を空にする。projects に戻しても戻らない
@@ -2520,7 +2520,7 @@ begin
   other.archive
   r4 = s4.update_with_history({}, admin, readable_project_ids: [share.id, other.id])
   m4 = I18n.with_locale(:en) { s4.errors.full_messages }
-  puts r4 == :invalid && m4 == ["Readable projects contains projects that do not exist: #{other.id}"] && rp_ids.call(s4.reload) == [share.id]
+  puts r4 == :invalid && m4 == ["Readable projects contain projects that do not exist: #{other.id}"] && rp_ids.call(s4.reload) == [share.id]
 ensure
   rs_cleanup.call
 end
@@ -2560,7 +2560,7 @@ begin
   fake = (1..100).map { |i| 900_000 + i }
   hundred = StudioSetting.new(attrs.merge(readable_scope: 'projects'))
   hundred.assign_readable_project_ids(fake, admin)
-  puts msgs.call(hundred) == ["Readable projects contains projects that do not exist: #{fake.join(', ')}"]
+  puts msgs.call(hundred) == ["Readable projects contain projects that do not exist: #{fake.join(', ')}"]
   # 範囲のプロジェクト自身も、外す前の送った数に入る（ほかの 100 個＋home で 101 個）
   with_home = StudioSetting.new(attrs.merge(readable_scope: 'projects'))
   with_home.assign_readable_project_ids(fake + [home.id], admin)
