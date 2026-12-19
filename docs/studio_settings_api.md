@@ -862,7 +862,7 @@ XML では `<readable_project_ids type="array"><id>3</id><id>5</id></readable_pr
 | `Readable scope must be members unless the setting is a project setting` | `global`・`user` スコープで `readable_scope` を `members` 以外にした |
 | `Readable projects can be given only when the readable scope is projects` | `readable_scope` が `projects` でないのに `readable_project_ids` を送った（空の配列も） |
 | `Readable projects can have at most 100 projects` | `readable_project_ids` が 101 個以上（重複をまとめた後で、範囲のプロジェクト自身も含めて数える） |
-| `Readable projects contains projects that do not exist: <ID, ...>` | 送ったプロジェクトに、無い・書く人から見えないものがある（今の一覧にあるものも） |
+| `Readable projects contain projects that do not exist: <ID, ...>` | 送ったプロジェクトに、無い・書く人から見えないものがある（今の一覧にあるものも） |
 | `Cannot delete a version of a deleted setting` | 論理削除した設定の履歴を削除しようとした |
 | `usable_in_project_id must be an integer` | 一覧の `usable_in_project_id` が整数でない |
 

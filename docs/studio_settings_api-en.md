@@ -862,7 +862,7 @@ Related to the readable scope (`Readable …` messages come from model validatio
 | `Readable scope must be members unless the setting is a project setting` | `readable_scope` other than `members` for a `global` or `user` setting |
 | `Readable projects can be given only when the readable scope is projects` | `readable_project_ids` is sent (even an empty array) while `readable_scope` is not `projects` |
 | `Readable projects can have at most 100 projects` | `readable_project_ids` has 101 or more projects (counted after merging duplicates, including the setting's own project) |
-| `Readable projects contains projects that do not exist: <ID, ...>` | A sent project does not exist or cannot be seen by the writer (even if it is already in the current list) |
+| `Readable projects contain projects that do not exist: <ID, ...>` | A sent project does not exist or cannot be seen by the writer (even if it is already in the current list) |
 | `Cannot delete a version of a deleted setting` | Deleting a history entry of a soft-deleted setting |
 | `usable_in_project_id must be an integer` | `usable_in_project_id` of the list is not an integer |
 

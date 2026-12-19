@@ -39,7 +39,7 @@ if conflicting_plugins.any?
     description "WARNING: Setup is not complete. " \
                 "Run 'bundle exec rake redmine_studio_plugin:install RAILS_ENV=production'. " \
                 "Until then, integrated features are disabled to prevent conflicts."
-    version '2.5.0'
+    version '2.6.0'
     url 'https://github.com/RedminePower/redmine_studio_plugin'
     author_url 'https://www.redmine-power.com/'
   end
@@ -49,18 +49,20 @@ else
     name 'Redmine Studio plugin'
     author 'Redmine Power'
     description 'Provides features for Redmine Studio (Windows client application provided by Redmine Power).'
-    version '2.5.0'
+    version '2.6.0'
     url 'https://github.com/RedminePower/redmine_studio_plugin'
     author_url 'https://www.redmine-power.com/'
 
     # Reply Button module (same name as original plugin for settings inheritance)
     project_module :reply_button do
-      permission :reply_button, :reply_button => [:index]
+      # Only registers the module. Nothing checks it, so keep it public (hidden from roles)
+      permission :reply_button, { :reply_button => [:index] }, :public => true
     end
 
     # Teams Button module (same name as original plugin for settings inheritance)
     project_module :teams_button do
-      permission :teams_button, :teams_button => [:index]
+      # Only registers the module. Nothing checks it, so keep it public (hidden from roles)
+      permission :teams_button, { :teams_button => [:index] }, :public => true
     end
 
     # Auto Close - admin menu

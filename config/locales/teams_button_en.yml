@@ -2,3 +2,5 @@ en:
   error_email_not_found: "Could not get this user's email address."
   error_email_hidden: "This user does not make their email address public, so a Teams chat cannot be opened."
   error_communication_failed: "Could not get the user's email address because communication with the server failed."
+  project_module_teams_button: "Teams button"
+  permission_teams_button: "Teams button"

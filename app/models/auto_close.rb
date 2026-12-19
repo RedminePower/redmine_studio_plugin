@@ -165,7 +165,7 @@ class AutoClose < ActiveRecord::Base
     # トリガー種類が、期限切れの場合
     # アクションユーザーが設定されていなければいけない
     if is_trigger_expired? && action_user.blank?
-      errors.add(:action_user, :invalid)
+      errors.add(:action_user, :blank)
     end
 
     # トリガー種類が、期限切れの場合
@@ -203,10 +203,8 @@ class AutoClose < ActiveRecord::Base
     return unless action_status.blank? && action_assigned_to.blank? &&
                   action_assigned_to_custom_field.blank? && action_comment.blank?
 
-    errors.add(:action_status, I18n.t(:error_set_one_or_more_actions))
-    errors.add(:action_assigned_to, I18n.t(:error_set_one_or_more_actions))
-    errors.add(:action_assigned_to_custom_field, I18n.t(:error_set_one_or_more_actions))
-    errors.add(:action_comment, I18n.t(:error_set_one_or_more_actions))
+    # どの欄の誤りでもないので、ルール全体の誤りとして 1 回だけ出す
+    errors.add(:base, I18n.t(:error_set_one_or_more_actions))
   end
 
   private

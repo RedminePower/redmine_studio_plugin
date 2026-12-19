@@ -58,15 +58,25 @@ class ActivityInfosController < ApplicationController
   # [組み立てた活動の配列, 飛ばした例外の配列] を返す。
   # 1 件ずつに分けられない所・データベースの例外・タイムアウト・全件の失敗は、例外のまま上げる。
   def build_activity_infos(author, from, to, context)
-    # Fetcher で issues タイプの活動イベントを取得
+    # 活動を取る。既定はチケットとコミット（チケットに結び付いたものだけを返す）。
+    # event_types=all のときは、本体の活動画面で人を指定したときと同じく、作業時間を除くすべての種類
     fetcher = Redmine::Activity::Fetcher.new(User.current, :author => author)
-    fetcher.scope = ['issues']
+    fetcher.scope = all_event_types? ? (fetcher.event_types - ['time_entries']) : (['issues', 'changesets'] & fetcher.event_types)
     events = fetcher.events(from, to + 1) # to は inclusive なので +1 日
+
+    # コミットと、Redmine が結んだチケット（参照用・修正用キーワードの設定どおり）
+    changeset_issue_ids = collect_changeset_issue_ids(events)
+    @changeset_issue_ids = changeset_issue_ids
 
     # イベントに関連するチケットの ID を収集
     issue_ids = events.map do |e|
-      e.is_a?(Journal) ? e.journalized_id : (e.is_a?(Issue) ? e.id : nil)
-    end.compact.uniq
+      if e.is_a?(Journal)
+        e.journalized_type == 'Issue' ? e.journalized_id : nil
+      elsif e.is_a?(Issue)
+        e.id
+      end
+    end.compact
+    issue_ids = (issue_ids + changeset_issue_ids.values.flatten).uniq
 
     # 親チケット階層も含めた全チケット ID を収集し、Journal を一括プリロード
     all_issue_ids = collect_all_issue_ids(issue_ids)
@@ -132,6 +142,23 @@ class ActivityInfosController < ApplicationController
   def render_activity_error(error)
     @error_messages = [l(:error_activity_infos_failed), describe_error(error)]
     render :template => 'common/error_messages', :formats => [:api], :status => 500
+  end
+
+  # すべての種類を返すよう頼まれたか（新しい Studio が付ける。付けない古い Studio には、今までどおりチケットに結び付いた活動だけを返す）
+  def all_event_types?
+    params[:event_types] == 'all'
+  end
+
+  # コミットの活動ごとに、Redmine がそのコミットに結んだチケットの ID の配列を返す（{ コミットの ID => [チケットの ID, ...] }）
+  def collect_changeset_issue_ids(events)
+    changeset_ids = events.select { |e| e.is_a?(Changeset) }.map(&:id)
+    return {} if changeset_ids.empty?
+
+    result = Hash.new { |h, k| h[k] = [] }
+    Changeset.joins(:issues).where(:id => changeset_ids).pluck(:id, "#{Issue.table_name}.id").each do |cs_id, issue_id|
+      result[cs_id] << issue_id
+    end
+    result
   end
 
   # 親チケットを再帰的にたどり、関連するすべてのチケット ID を収集する
@@ -205,10 +232,67 @@ class ActivityInfosController < ApplicationController
   # ビューの途中で例外が出ると 1 件だけ飛ばせないため、モデルは入れず、文字列・数値・日時・nil・配列・ハッシュだけを入れる
   def build_activity_info(event, journals_by_issue, issues_by_id, parent_cache, status_lookup, principal_lookup)
     if event.is_a?(Journal)
+      # チケット以外の Journal（ほかのプラグインが活動に足したもの）は返さない。
+      # 本体の Journal の題名や journal.issue は、同じ番号の無関係なチケットを読んでしまうため
+      return nil unless event.journalized_type == 'Issue'
+
       build_from_journal(event, journals_by_issue, issues_by_id, parent_cache, status_lookup, principal_lookup)
     elsif event.is_a?(Issue)
       build_from_issue(event, journals_by_issue, issues_by_id, parent_cache, status_lookup, principal_lookup)
+    else
+      issue = event.is_a?(Changeset) ? changeset_issue(event, (@changeset_issue_ids || {})[event.id] || [], issues_by_id) : nil
+      if issue
+        build_from_changeset(event, issue, journals_by_issue, issues_by_id, parent_cache, status_lookup, principal_lookup)
+      elsif all_event_types?
+        build_without_issue(event)
+      end
     end
+  end
+
+  # コミットを結び付けるチケットを 1 つ選ぶ。結ばれたチケットのうち見えるものから、メッセージの中で先に書かれたもの。
+  # メッセージに番号が無いもの（画面から結んだものなど）は後に回し、番号の小さいもの。見えるものが無ければ nil
+  def changeset_issue(changeset, linked_issue_ids, issues_by_id)
+    candidates = linked_issue_ids.map { |id| issues_by_id[id] }.compact
+    return nil if candidates.empty?
+
+    comments = changeset.comments.to_s
+    candidates.min_by do |issue|
+      pos = comments =~ /#{Regexp.escape('#' + issue.id.to_s)}(?!\d)/
+      [pos || comments.length + 1, issue.id]
+    end
+  end
+
+  # コミット（Changeset）イベントから、結び付けたチケットの活動として ActivityInfo を構築
+  def build_from_changeset(changeset, issue, journals_by_issue, issues_by_id, parent_cache, status_lookup, principal_lookup)
+    restored = restore_status(issue, changeset.committed_on, journals_by_issue[issue.id] || [], status_lookup, principal_lookup)
+    ticket_tree = build_ticket_tree(issue, changeset.committed_on, journals_by_issue, issues_by_id, parent_cache, status_lookup, principal_lookup)
+
+    {
+      :activity_datetime => changeset.event_datetime,
+      :description => changeset.event_description,
+      :issue_id => issue.id,
+      :journal_id => nil,
+      :issue => restored,
+      :journal => nil,
+      :ticket_tree => ticket_tree,
+      :title => changeset.event_title,
+      :event_type => changeset.event_type
+    }
+  end
+
+  # チケットに結び付かない活動（Wiki の編集・ニュース・結び付かないコミットなど）。event_types=all のときだけ返す
+  def build_without_issue(event)
+    {
+      :activity_datetime => event.event_datetime,
+      :description => event.event_description,
+      :issue_id => nil,
+      :journal_id => nil,
+      :issue => nil,
+      :journal => nil,
+      :ticket_tree => [],
+      :title => event.event_title,
+      :event_type => event.event_type
+    }
   end
 
   # Journal（チケット更新）イベントから ActivityInfo を構築
@@ -226,7 +310,9 @@ class ActivityInfosController < ApplicationController
       :journal_id => journal.id,
       :issue => restored,
       :journal => journal_values(journal),
-      :ticket_tree => ticket_tree
+      :ticket_tree => ticket_tree,
+      :title => journal.event_title,
+      :event_type => journal.event_type
     }
   end
 
@@ -242,7 +328,9 @@ class ActivityInfosController < ApplicationController
       :journal_id => nil,
       :issue => restored,
       :journal => nil,
-      :ticket_tree => ticket_tree
+      :ticket_tree => ticket_tree,
+      :title => issue.event_title,
+      :event_type => issue.event_type
     }
   end
 

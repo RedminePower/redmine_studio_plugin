@@ -9,6 +9,7 @@ en:
   di_text_title_info: "Enter a name that is easy to recognize."
   di_text_project_info: "Select the projects to apply this to."
   di_text_calculate_status_info: "Select the statuses for which the parent task's dates are still calculated from subtasks."
+  di_error_select_one_or_more_projects: "Select at least one project."
   activerecord:
     attributes:
       date_independent:

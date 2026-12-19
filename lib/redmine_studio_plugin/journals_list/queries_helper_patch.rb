@@ -272,7 +272,7 @@ module RedmineStudioPlugin
               }
 
               // ローディング表示
-              $cell.html('<span class="jl-loading">Loading...</span>');
+              $cell.html('<span class="jl-loading">#{escape_javascript(h(l(:label_loading)))}</span>');
               $content.show();
               $showBtn.hide();
               $hideBtn.show();
@@ -288,7 +288,7 @@ module RedmineStudioPlugin
                 },
                 error: function(xhr, textStatus) {
                   var info = xhr.status ? xhr.status : '0 ' + textStatus;
-                  $cell.html('<span class="jl-loading">Failed to load. (' + info + ')</span>');
+                  $cell.html('<span class="jl-loading">#{escape_javascript(h(l(:label_journals_list_load_failed)))} (' + info + ')</span>');
                   if (callback) callback();
                 }
               });
@@ -353,7 +353,7 @@ module RedmineStudioPlugin
                 } else {
                   needLoad.push($header);
                   // ローディング表示
-                  $cell.html('<span class="jl-loading">Loading...</span>');
+                  $cell.html('<span class="jl-loading">#{escape_javascript(h(l(:label_loading)))}</span>');
                   $content.show();
                   $header.find('.jl-expand-btn').hide();
                   $header.find('.jl-collapse-btn').show();
@@ -375,7 +375,7 @@ module RedmineStudioPlugin
                         $cell.html(data[jid]);
                         $cell.attr('data-loaded', 'true');
                       } else {
-                        $cell.html('<span class="jl-loading">Not found.</span>');
+                        $cell.html('<span class="jl-loading">#{escape_javascript(h(l(:label_journals_list_not_found)))}</span>');
                       }
                     });
                   },
@@ -383,7 +383,7 @@ module RedmineStudioPlugin
                     var info = xhr.status ? xhr.status : '0 ' + textStatus;
                     needLoad.forEach(function($h) {
                       var $cell = $h.next('tr.journal-content').find('.jl-content-cell');
-                      $cell.html('<span class="jl-loading">Failed to load. (' + info + ')</span>');
+                      $cell.html('<span class="jl-loading">#{escape_javascript(h(l(:label_journals_list_load_failed)))} (' + info + ')</span>');
                     });
                   }
                 });

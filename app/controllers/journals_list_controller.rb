@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# AJAX 経由で呼ばれるため、エラー時はクライアント側で "Failed to load." と表示されるだけで
+# AJAX 経由で呼ばれるため、エラー時はクライアント側で「読み込めなかった」旨の決まった文が表示されるだけで
 # 原因の特定が困難になる。そのため、他のコントローラーと異なりログ出力を追加している。
 class JournalsListController < ApplicationController
   # 追加 API は本体の login_required 設定に関わらず一律ログイン必須にする（匿名アクセス遮断）

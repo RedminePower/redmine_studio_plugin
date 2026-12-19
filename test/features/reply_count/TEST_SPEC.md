@@ -596,9 +596,12 @@ puts [Project.where('identifier LIKE ?', 'rc-http-%').count, User.where('login L
 
 **確認方法:**
 ```powershell
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=reply_count' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.StatusCode
 ```
 
@@ -608,9 +611,12 @@ $response.StatusCode
 
 **確認方法:**
 ```powershell
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'reply_count'
 ```
 
@@ -622,9 +628,12 @@ $response.Content -match 'reply_count'
 
 **確認方法:**
 ```powershell
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=reply_count&sort=reply_count:desc&f[]=issue_id&op[issue_id]==&v[issue_id][]={ReplyId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match 'class="reply-count">1<'
 ```
 
@@ -635,9 +644,12 @@ $response.Content -match 'class="reply-count">1<'
 **確認方法:**
 ```powershell
 # [2-3] と同じリクエスト（title は担当者履歴で複数行になりうるため (?s) で改行も跨がせる）
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=reply_count&sort=reply_count:desc&f[]=issue_id&op[issue_id]==&v[issue_id][]={ReplyId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.Content -match '(?s)title=.*class="reply-count"'
 ```
 
@@ -647,9 +659,12 @@ $response.Content -match '(?s)title=.*class="reply-count"'
 
 **確認方法:**
 ```powershell
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=reply_count&sort=reply_count:desc' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.StatusCode
 ```
 
@@ -659,9 +674,12 @@ $response.StatusCode
 
 **確認方法:**
 ```powershell
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=reply_count&sort=reply_count:asc' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 $response.StatusCode
 ```
 
@@ -673,9 +691,12 @@ $response.StatusCode
 
 **確認方法:**
 ```powershell
-$cred = New-Object PSCredential('{Username}', (ConvertTo-SecureString '{Password}' -AsPlainText -Force))
+$page = Invoke-WebRequest -Uri '{BaseUrl}/login' -SessionVariable session -UseBasicParsing
+$token = [Net.WebUtility]::HtmlDecode([regex]::Match($page.Content, 'name="authenticity_token" value="([^"]+)"').Groups[1].Value)
+Invoke-WebRequest -Uri '{BaseUrl}/login' -Method Post -WebSession $session -UseBasicParsing `
+  -Body @{ authenticity_token = $token; username = '{Username}'; password = '{Password}' } | Out-Null
 $response = Invoke-WebRequest -Uri '{BaseUrl}/issues?set_filter=1&c[]=id&c[]=subject&c[]=reply_count&f[]=issue_id&op[issue_id]==&v[issue_id][]={NoReplyId}' `
-  -Credential $cred -AllowUnencryptedAuthentication
+  -WebSession $session -UseBasicParsing
 # span は title 属性 → class="reply-count" の順で出力される（title は複数行になりうるため (?s)）
 $response.Content -match '(?s)title=.*class="reply-count">0<'
 ```
